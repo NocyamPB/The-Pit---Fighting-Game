@@ -1,0 +1,12 @@
+# Logs and temporary files
+*.log
+*.tmp
+*.dmp
+
+# Operating system files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Editor configuration
+.vscode/
