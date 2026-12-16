@@ -2555,6 +2555,41 @@ call EndState(0);
 #===============================================================================
 
 
+# THE PIT 02.4B.1 - resolved counter recovery.
+# Finish the winner's normal recovery without issuing a second native hit.
+[StateDef 9100;
+type: S; movetype: I; physics: S;
+ctrl: 0; velset: 0, 0; hitdefpersist: 0;]
+
+if time = 0 {
+    if map(pit_counter_winner_action) = 1 {
+        changeAnim{value: 200; elem: 4}
+    } else if map(pit_counter_winner_action) = 2 {
+        changeAnim{value: 1300; elem: 3}
+    } else if map(pit_counter_winner_action) = 3 {
+        changeAnim{value: 800; elem: 3}
+    } else {
+        changeAnim{value: 240; elem: 5}
+    }
+}
+if !alive {
+    changeState{value: 0; ctrl: 0}
+}
+call EndState(0);
+
+# THE PIT 02.4B.1 - temporary counter lock (not the full status system).
+# A standing hit-recovery pose, no native hit reaction or invulnerability.
+[StateDef 9101;
+type: S; movetype: I; physics: S;
+ctrl: 0; velset: 0, 0; anim: 5005; hitdefpersist: 0;]
+
+if !alive {
+    changeState{value: 0; ctrl: 0}
+}
+if time >= 30 {
+    changeState{value: 0; ctrl: roundState = 2}
+}
+
 #===============================================================================
 # States that are always executed (use StateDef -2)
 #===============================================================================
@@ -2603,6 +2638,9 @@ if stateNo = 200 {
     } else {
         map(pit_phase) := 3;
     }
+} else if stateNo = 9100 {
+    map(pit_action) := map(pit_counter_winner_action);
+    map(pit_phase) := 3;
 } else if stateNo = 810 {
     map(pit_action) := 3;
     map(pit_phase) := 4;
@@ -2615,7 +2653,7 @@ if stateNo = 200 {
 # Relation: 0 none, 1 self wins, 2 self loses, 3 neutral, 4 same type.
 # Geometry bitmask: 1 self Clsn1 vs P2 Clsn2; 2 self Clsn2 vs P2 Clsn1;
 # 4 Clsn1 vs Clsn1. Raw geometry is not a confirmed hit or counter.
-# No HitDef, ReversalDef, state transitions or damage are changed here.
+# Probe itself is read-only; the separate resolver below commits direct counters.
 map(pit_probe_other_action) := 0;
 map(pit_probe_other_phase) := 0;
 map(pit_probe_other_time) := 0;
@@ -2642,6 +2680,9 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     } else if $pitOtherState = 240 {
         map(pit_probe_other_action) := 4;
         map(pit_probe_other_phase) := cond($pitOtherTime < 16, 1, cond($pitOtherTime < 22, 2, 3));
+    } else if $pitOtherState = 9100 {
+        map(pit_probe_other_action) := p2,map(pit_counter_winner_action);
+        map(pit_probe_other_phase) := 3;
     } else if $pitOtherState = 810 {
         map(pit_probe_other_action) := 3;
         map(pit_probe_other_phase) := 4;
@@ -2699,6 +2740,44 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
         map(pit_probe_count) := map(pit_probe_count) + 1;
     }
     map(pit_probe_prev) := map(pit_probe_candidate);
+
+    # THE PIT 02.4B.1 - only the ACTIVE winner may commit a direct counter.
+    # Restrict this experiment to two copies of Prototype. Do not use the
+    # broad candidate alone: a losing action's outgoing contact is insufficient.
+    # Reject native interactions already registered, and paused participants.
+    if p2Name = "Prototype" && alive && (p2,alive) && hitPauseTime = 0 && (p2,hitPauseTime) = 0 && !moveContact && !(p2,moveContact) {
+        if map(pit_probe_candidate) && map(pit_probe_relation) = 1 && $pitOwnPhase = 2 {
+            if $pitOut || ($pitOtherPhase = 2 && $pitRed) || ($pitOwnAction = 2 && $pitOtherPhase = 2 && $pitIn) {
+                # Baseline STR 20, fixed provisional damage, no native follow-up.
+                let pitCounterDamage = cond($pitOwnAction = 1, 20, cond($pitOwnAction = 2, 0, cond($pitOwnAction = 3, 10, 30)));
+                map(pit_counter_winner_action) := $pitOwnAction;
+                map(pit_counter_wins) := map(pit_counter_wins) + 1;
+                map(pit_counter_last_winner) := $pitOwnAction;
+                map(pit_counter_last_loser) := $pitOtherAction;
+                mapSet{map: "pit_counter_last_winner"; value: $pitOwnAction; redirectID: $pitOtherID}
+                mapSet{map: "pit_counter_last_loser"; value: $pitOtherAction; redirectID: $pitOtherID}
+                mapAdd{map: "pit_counter_losses"; value: 1; redirectID: $pitOtherID}
+
+                # Cancel the native Defense override if either action is Defense.
+                if $pitOtherAction = 2 {
+                    reversalDef{reversal.attr: ; redirectID: $pitOtherID}
+                    hitOverride{attr: ; time: 0; redirectID: $pitOtherID}
+                }
+                if $pitOwnAction = 2 {
+                    reversalDef{reversal.attr: }
+                    hitOverride{attr: ; time: 0}
+                }
+                # Redirected SelfState keeps the opponent in their OWN state file.
+                # Both state changes discard their native HitDefs; the custom
+                # life transaction is the only intended damage from this counter.
+                if $pitCounterDamage > 0 {
+                    lifeAdd{value: -$pitCounterDamage; absolute: 1; kill: 1; redirectID: $pitOtherID}
+                }
+                selfState{value: 9101; ctrl: 0; redirectID: $pitOtherID}
+                changeState{value: 9100; ctrl: 0}
+            }
+        }
+    }
 } else {
     # Reset the probe between rounds (not on an ordinary state change).
     map(pit_probe_prev) := 0;
@@ -2711,11 +2790,16 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     map(pit_probe_last_relation) := 0;
     map(pit_probe_last_geometry) := 0;
     map(pit_probe_count) := 0;
+    map(pit_counter_wins) := 0;
+    map(pit_counter_losses) := 0;
+    map(pit_counter_last_winner) := 0;
+    map(pit_counter_last_loser) := 0;
+    map(pit_counter_winner_action) := 0;
 }
 
 # Compact debug display: %v accepts both integers and float32 maps.
 displayToClipboard{text: "PIT %v/%v t=%v | OPP %v/%v t=%v | W=%v G=%v C=%v N=%v"; params: map(pit_action), map(pit_phase), time, map(pit_probe_other_action), map(pit_probe_other_phase), map(pit_probe_other_time), map(pit_probe_relation), map(pit_probe_geometry), map(pit_probe_candidate), map(pit_probe_count)}
-appendToClipboard{text: "LAST %v/%v t=%v vs %v/%v t=%v W=%v G=%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_time), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_other_time), map(pit_probe_last_relation), map(pit_probe_last_geometry)}
+appendToClipboard{text: "LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_relation), map(pit_probe_last_geometry), map(pit_counter_wins), map(pit_counter_losses), map(pit_counter_last_winner), map(pit_counter_last_loser)}
 
 
 
