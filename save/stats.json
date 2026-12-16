@@ -1,8 +1,12 @@
 {
-  "playtime": 0,
+  "playtime": 329.55,
   "modes": {
     "training": {
       "playtime": 0,
+      "clear": 0
+    },
+    "versus": {
+      "playtime": 329.55,
       "clear": 0
     }
   }
