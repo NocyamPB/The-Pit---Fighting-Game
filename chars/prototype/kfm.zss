@@ -2590,6 +2590,72 @@ if time >= 30 {
     changeState{value: 0; ctrl: roundState = 2}
 }
 
+# THE PIT 02.4C - temporary grounded grapple for neutral Attack/Control.
+# Reuse only the first five paired throw animation elements (23f).
+# No native target, HitDef, or extra damage is issued by these states.
+[StateDef 9102;
+type: S; movetype: I; physics: N;
+ctrl: 0; velset: 0, 0; anim: 810; hitdefpersist: 0; sprpriority: 2;]
+
+if !alive || roundState != 2 {
+    changeState{value: 0; ctrl: 0}
+} else if time >= 23 || p2StateNo != 9103 || !(p2,alive) {
+    changeState{value: 9104; ctrl: 0}
+}
+playerPush{value: 0}
+
+# Held opponent uses their own matching KFM animation (Prototype mirror only).
+[StateDef 9103;
+type: S; movetype: I; physics: N;
+ctrl: 0; velset: 0, 0; anim: 820; hitdefpersist: 0; sprpriority: 1;]
+
+if !alive || roundState != 2 {
+    posSet{y: 0}
+    changeState{value: 0; ctrl: 0}
+} else if time >= 23 || p2StateNo != 9102 || !(p2,alive) {
+    posSet{y: 0}
+    changeState{value: 0; ctrl: 1}
+} else {
+    # Stable build: emulate the grounded portion of targetBind without
+    # relying on a native HitDef or nightly-only BindToPlayer.
+    let pitGripOffset = cond((p2,time) < 2, 28, cond((p2,time) < 20, 58, 47));
+    playerPush{value: 0}
+    posSet{x: (p2,pos x) + $pitGripOffset * (p2,facing); y: 0}
+}
+
+# Normal recovery for the Control or Power side of a neutral interaction.
+[StateDef 9104;
+type: S; movetype: I; physics: S;
+ctrl: 0; velset: 0, 0; hitdefpersist: 0;]
+
+if time = 0 {
+    if map(pit_neutral_last_pair) = 1 {
+        changeAnim{value: 800; elem: 3}
+    } else {
+        changeAnim{value: 240; elem: 5}
+    }
+}
+if !alive || roundState != 2 {
+    changeState{value: 0; ctrl: 0}
+}
+call EndState(0);
+
+# Defense successfully prevents Power damage but receives test disruption.
+# Prototype ONLY: 12f backwards movement at speed 3, 30f action lock.
+[StateDef 9105;
+type: S; movetype: I; physics: N;
+ctrl: 0; velset: -3, 0; anim: 5005; hitdefpersist: 0;]
+
+if time >= 12 {
+    velSet{x: 0}
+}
+if !alive || roundState != 2 {
+    velSet{x: 0}
+    changeState{value: 0; ctrl: 0}
+} else if time >= 30 {
+    changeState{value: 0; ctrl: 1}
+}
+
 #===============================================================================
 # States that are always executed (use StateDef -2)
 #===============================================================================
@@ -2641,7 +2707,10 @@ if stateNo = 200 {
 } else if stateNo = 9100 {
     map(pit_action) := map(pit_counter_winner_action);
     map(pit_phase) := 3;
-} else if stateNo = 810 {
+} else if stateNo = 9104 {
+    map(pit_action) := cond(map(pit_neutral_last_pair) = 1, 3, 4);
+    map(pit_phase) := 3;
+} else if stateNo = 810 || stateNo = 9102 {
     map(pit_action) := 3;
     map(pit_phase) := 4;
 } else if stateNo = 1310 {
@@ -2683,7 +2752,10 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     } else if $pitOtherState = 9100 {
         map(pit_probe_other_action) := p2,map(pit_counter_winner_action);
         map(pit_probe_other_phase) := 3;
-    } else if $pitOtherState = 810 {
+    } else if $pitOtherState = 9104 {
+        map(pit_probe_other_action) := cond((p2,map(pit_neutral_last_pair)) = 1, 3, 4);
+        map(pit_probe_other_phase) := 3;
+    } else if $pitOtherState = 810 || $pitOtherState = 9102 {
         map(pit_probe_other_action) := 3;
         map(pit_probe_other_phase) := 4;
     } else if $pitOtherState = 1310 {
@@ -2805,6 +2877,57 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                 selfState{value: 9101; ctrl: 0; redirectID: $pitOtherID}
                 changeState{value: 9101; ctrl: 0}
             }
+        } else if map(pit_probe_candidate) && map(pit_probe_relation) = 3 && $pitOwnPhase = 2 && $pitOtherPhase = 2 {
+            # THE PIT 02.4C - neutral resolution. Require both active.
+            # Pair 1: both offensive boxes must actually reach the other hurtbox.
+            # Pair 2: Power must reach Defense; Defense need not reach Power.
+            let pitNeutralPair = 0;
+            if (($pitOwnAction = 1 && $pitOtherAction = 3) || ($pitOwnAction = 3 && $pitOtherAction = 1)) && $pitOut && $pitIn {
+                let pitNeutralPair = 1;
+            } else if ($pitOwnAction = 4 && $pitOtherAction = 2 && $pitOut) || ($pitOwnAction = 2 && $pitOtherAction = 4 && $pitIn) {
+                let pitNeutralPair = 2;
+            }
+            if $pitNeutralPair > 0 {
+                # Store the transaction before changing either state. Both
+                # perspectives record identical pair/count, role-specific damage.
+                map(pit_neutral_count) := map(pit_neutral_count) + 1;
+                map(pit_neutral_last_pair) := $pitNeutralPair;
+                mapAdd{map: "pit_neutral_count"; value: 1; redirectID: $pitOtherID}
+                mapSet{map: "pit_neutral_last_pair"; value: $pitNeutralPair; redirectID: $pitOtherID}
+                if $pitNeutralPair = 1 {
+                    # Attack damage 20; Control damage 10. Commit both before
+                    # state transitions, even if one application is lethal.
+                    map(pit_neutral_last_damage) := cond($pitOwnAction = 1, 10, 20);
+                    mapSet{map: "pit_neutral_last_damage"; value: cond($pitOwnAction = 1, 20, 10); redirectID: $pitOtherID}
+                    if $pitOwnAction = 1 {
+                        lifeAdd{value: -20; absolute: 1; kill: 1; redirectID: $pitOtherID}
+                        lifeAdd{value: -10; absolute: 1; kill: 1}
+                        selfState{value: 9102; ctrl: 0; redirectID: $pitOtherID}
+                        changeState{value: 9103; ctrl: 0}
+                    } else {
+                        lifeAdd{value: -20; absolute: 1; kill: 1}
+                        lifeAdd{value: -10; absolute: 1; kill: 1; redirectID: $pitOtherID}
+                        selfState{value: 9103; ctrl: 0; redirectID: $pitOtherID}
+                        changeState{value: 9102; ctrl: 0}
+                    }
+                } else {
+                    # Power's damage is blocked entirely. Cancel Defense's
+                    # native reversal, then commit provisional disruption.
+                    map(pit_neutral_last_damage) := 0;
+                    mapSet{map: "pit_neutral_last_damage"; value: 0; redirectID: $pitOtherID}
+                    if $pitOwnAction = 2 {
+                        reversalDef{reversal.attr: }
+                        hitOverride{attr: ; time: 0}
+                        selfState{value: 9104; ctrl: 0; redirectID: $pitOtherID}
+                        changeState{value: 9105; ctrl: 0}
+                    } else {
+                        reversalDef{reversal.attr: ; redirectID: $pitOtherID}
+                        hitOverride{attr: ; time: 0; redirectID: $pitOtherID}
+                        selfState{value: 9105; ctrl: 0; redirectID: $pitOtherID}
+                        changeState{value: 9104; ctrl: 0}
+                    }
+                }
+            }
         }
     }
 } else {
@@ -2828,10 +2951,13 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     map(pit_clash_last_action) := 0;
     map(pit_clash_last_delta) := -1;
     map(pit_clash_last_candidate_delta) := -1;
+    map(pit_neutral_count) := 0;
+    map(pit_neutral_last_pair) := 0;
+    map(pit_neutral_last_damage) := 0;
 }
 
 # Compact debug display: %v accepts both integers and float32 maps.
-displayToClipboard{text: "PIT %v/%v t=%v | OPP %v/%v t=%v | W=%v G=%v C=%v N=%v"; params: map(pit_action), map(pit_phase), time, map(pit_probe_other_action), map(pit_probe_other_phase), map(pit_probe_other_time), map(pit_probe_relation), map(pit_probe_geometry), map(pit_probe_candidate), map(pit_probe_count)}
+displayToClipboard{text: "PIT %v/%v t=%v | OPP %v/%v t=%v | W=%v G=%v C=%v N=%v | NEU %v/%v/%v"; params: map(pit_action), map(pit_phase), time, map(pit_probe_other_action), map(pit_probe_other_phase), map(pit_probe_other_time), map(pit_probe_relation), map(pit_probe_geometry), map(pit_probe_candidate), map(pit_probe_count), map(pit_neutral_count), map(pit_neutral_last_pair), map(pit_neutral_last_damage)}
 appendToClipboard{text: "LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL %v/%v/%v D=%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_relation), map(pit_probe_last_geometry), map(pit_counter_wins), map(pit_counter_losses), map(pit_counter_last_winner), map(pit_counter_last_loser), map(pit_clash_count), map(pit_clash_last_action), map(pit_clash_last_delta), map(pit_clash_last_candidate_delta)}
 
 
