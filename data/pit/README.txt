@@ -1,3 +1,46 @@
+THE PIT - DEVELOPMENT 03.1b / Balanced and Heavy test profiles
+------------------------------------------------------------
+03.1a (previous setup) locally validated 26/26 on the designer's machine.
+This archive is a new permanent test-profile checkpoint, awaiting local tests.
+Do not use the old temporary resource isolation fixture after installing 03.1b.
+Preserve 03.1a as a rollback point and 02.6.2 separately for online testing.
+
+Changes from 03.1a:
+- Character A (Prototype): HP 750, ARM start 0, STA 75, SUP 200, STR 20,
+  MGT 5, BRU 200%, RES 0%, DEF 5, SPD 5, AGI 5, VIT 5, CON 5,
+  BL 50%, RNT 50%, STG 50%.
+- Character B (Prototype B): HP 1000, ARM start 200, STA 50, SUP 150,
+  STR 30, MGT 7, BRU 300%, RES 15%, DEF 9, SPD 2, AGI 3, VIT 3, CON 8,
+  BL 25%, RNT 100%, STG 50%.
+- New constant pit_armor_start: initialized before each round (no max).
+  This assumes the proposed Armor 200 means starting Armor every round.
+- Native Health and the displayed initial resource pools change.
+  Armor is NOT yet used for damage absorption; all other new stats are inert.
+- Existing diagnostic formatting, resolver, command files and animations unchanged.
+- Rules Reference v1.1 SUP-03: Armor loss earns the target no Resentment.
+  The attacker earns half Bloodlust on actual Armor loss (Burning exception
+  provisional). Storage only; Super generation remains unimplemented.
+
+03.1b targeted local acceptance:
+1. Both fighters launch and display their exact new profile stats.
+2. A starts HP 750/750, ARM 0, STA 75/75, SUP 0/200.
+3. B starts HP 1000/1000, ARM 200, STA 50/50, SUP 0/150.
+4. Both positions and mirror matches use the chosen fighter's independent stats.
+5. During ordinary A/C/P hits, both directions still deal exactly 20/10/40
+   (no Armor absorption or STR/RES scaling yet; Defense does no damage).
+6. All four direct counters, clashes and neutral interactions remain functional.
+7. Power Pre-Active, Unstable, knockback and grapple timing remain unchanged.
+8. B's Armor stays 200 after damage; A's stays 0. STA/SUP remain unchanged.
+9. At round 2, both HP and STA restore; A ARM 0, B ARM 200.
+10. A new match starts with the correct initial resources and empty Super.
+11. No fixture values (ARM 11, STA 17, SUP 25) appear after damage.
+Do not treat Super carryover as proven unless observed separately.
+Do not install the old 03.1a resource fixture on this build.
+
+Historical 03.1/03.1a notes below: any conflicting profile/reset/testing
+instructions are superseded by the 03.1b instructions above.
+
+
 THE PIT - DEVELOPMENT 02.6.2 / contract v1
 
 Install the 02.6.2 patch into the game root (contains chars/ and data/).

@@ -173,26 +173,12 @@ if !alive || roundState != 2 {
 # Super has no generation/spending yet; initialize it in round one only.
 # Cross-round Super retention must be tested when Super becomes functional.
 if !isHelper && map(pit_core_version) = 1 && (roundState < 2 || !map(pit_resources_initialized)) {
-    map(pit_armor_current) := 0;
+    map(pit_armor_current) := const(pit_armor_start);
     map(pit_stamina_current) := const(pit_stamina_max);
     if roundNo = 1 {
         map(pit_super_current) := 0;
     }
     map(pit_resources_initialized) := 1;
-}
-
-# TEST FIXTURE ONLY: independent writes after first damage during round 1.
-# This block is absent from the MAIN patch. Never commit this file.
-if !isHelper && map(pit_core_version) = 1 {
-    if roundNo = 1 && roundState < 2 {
-        map(pit_03_1_fixture_written) := 0;
-    }
-    if roundNo = 1 && roundState = 2 && alive && life < lifeMax && !map(pit_03_1_fixture_written) {
-        map(pit_armor_current) := 11;
-        map(pit_stamina_current) := 17;
-        map(pit_super_current) := 25;
-        map(pit_03_1_fixture_written) := 1;
-    }
 }
 
 # No directional guard for Pit fighters. Defense is a dedicated action.
