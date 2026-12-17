@@ -2776,6 +2776,35 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                 selfState{value: 9101; ctrl: 0; redirectID: $pitOtherID}
                 changeState{value: 9100; ctrl: 0}
             }
+        } else if map(pit_probe_candidate) && map(pit_probe_relation) = 4 {
+            # THE PIT 02.4B.2 - same-action mutual counter.
+            # Prototype tolerance: state-time difference <= 4 frames (inclusive).
+            # A candidate requires active geometry and both actions still in
+            # startup/active. A first active action may meet a late startup.
+            let pitClashDelta = cond(time >= $pitOtherTime, time - $pitOtherTime, $pitOtherTime - time);
+            map(pit_clash_last_candidate_delta) := $pitClashDelta;
+            mapSet{map: "pit_clash_last_candidate_delta"; value: $pitClashDelta; redirectID: $pitOtherID}
+            if $pitClashDelta <= 4 {
+                # Either fighter can commit; change BOTH states in one branch.
+                # A later evaluation should no longer see a valid action pair.
+                map(pit_clash_count) := map(pit_clash_count) + 1;
+                map(pit_clash_last_action) := $pitOwnAction;
+                map(pit_clash_last_delta) := $pitClashDelta;
+                mapAdd{map: "pit_clash_count"; value: 1; redirectID: $pitOtherID}
+                mapSet{map: "pit_clash_last_action"; value: $pitOwnAction; redirectID: $pitOtherID}
+                mapSet{map: "pit_clash_last_delta"; value: $pitClashDelta; redirectID: $pitOtherID}
+
+                # Both Defense actions may have live interception controllers.
+                if $pitOwnAction = 2 {
+                    reversalDef{reversal.attr: ; redirectID: $pitOtherID}
+                    hitOverride{attr: ; time: 0; redirectID: $pitOtherID}
+                    reversalDef{reversal.attr: }
+                    hitOverride{attr: ; time: 0}
+                }
+                # No damage, no winner recovery, no direct-counter credit.
+                selfState{value: 9101; ctrl: 0; redirectID: $pitOtherID}
+                changeState{value: 9101; ctrl: 0}
+            }
         }
     }
 } else {
@@ -2795,11 +2824,15 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     map(pit_counter_last_winner) := 0;
     map(pit_counter_last_loser) := 0;
     map(pit_counter_winner_action) := 0;
+    map(pit_clash_count) := 0;
+    map(pit_clash_last_action) := 0;
+    map(pit_clash_last_delta) := -1;
+    map(pit_clash_last_candidate_delta) := -1;
 }
 
 # Compact debug display: %v accepts both integers and float32 maps.
 displayToClipboard{text: "PIT %v/%v t=%v | OPP %v/%v t=%v | W=%v G=%v C=%v N=%v"; params: map(pit_action), map(pit_phase), time, map(pit_probe_other_action), map(pit_probe_other_phase), map(pit_probe_other_time), map(pit_probe_relation), map(pit_probe_geometry), map(pit_probe_candidate), map(pit_probe_count)}
-appendToClipboard{text: "LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_relation), map(pit_probe_last_geometry), map(pit_counter_wins), map(pit_counter_losses), map(pit_counter_last_winner), map(pit_counter_last_loser)}
+appendToClipboard{text: "LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL %v/%v/%v D=%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_relation), map(pit_probe_last_geometry), map(pit_counter_wins), map(pit_counter_losses), map(pit_counter_last_winner), map(pit_counter_last_loser), map(pit_clash_count), map(pit_clash_last_action), map(pit_clash_last_delta), map(pit_clash_last_candidate_delta)}
 
 
 
