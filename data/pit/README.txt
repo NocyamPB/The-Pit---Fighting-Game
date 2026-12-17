@@ -1,3 +1,153 @@
+THE PIT - DEVELOPMENT 03.3A / Armor absorption & Health overflow
+----------------------------------------------------------------
+Prerequisite: Development 03.2 locally validated (27/27); 03.2a rule revision.
+The frozen 02.6.2 online build remains separate. Online 02.7 is still pending.
+This is an implementation patch for the locally validated 03.2 MAIN build.
+Extract MAIN into game root (where data/ and chars/ exist), overwrite four
+files. Both kfm.const files are included unchanged for easy fixture cleanup.
+Keep the 03.2/03.2a checkpoint. Do not install the TEST fixture first.
+
+Rules:
+- Basic Attack/Defense/Control/Power raw multipliers: 100/0/50/200%.
+- Absorb eligible raw damage with current Armor, ignoring Resistance.
+  Apply effective Resistance (clamped 0..75%) ONLY to the remaining Health-
+  bound damage, half-up rounding once, min 1 on positive overflow.
+- No minimum Health leakage on full absorption or exact Armor depletion.
+- Armor never falls below zero and starts every round at configured Armor.
+  Starting pools: Balanced 0, Heavy 200. No regeneration or grant here.
+- Prototype precision: for integer Strength, Control may deal half-point
+  raw damage; Armor absorbs that exact fraction. Use unrounded damage in
+  hundredths internally and convert Armor loss once. Arbitrary fractional
+  attributes, fractional grant rounding and extreme values are not settled.
+- Nonpositive/malformed Strength: damaging basic actions route 1 raw point
+  through Armor to preserve 03.2 minimum damage with no Armor. This is a
+  provisional implementation safeguard, not a character creation rule.
+  Non-damaging actions (Defense, blocked damage, clashes) stay zero.
+- Absolute LifeAdd only for positive Health damage; no native mitigation.
+  No new damage paths or Armor bypass actions; future explicit bypass
+  sources can plan zero Armor absorption. No status scaling, no grant
+  diminishment, no Super/Stamina gain/cost/spending or native meter changes.
+- Existing counters, clashes, neutral trades, grapple, Unstable, Power
+  timing/disruption and movement remain intact; Armor is not super armor.
+  Attack-Control plans both damage directions before either commit.
+  Earlier-paid Attack is not paid again in a later neutral interaction.
+- Feedback amount is planned Armor loss + requested Health damage, so an
+  Armor-only hit still triggers the existing flash/sound. No new effect.
+- Preserve SUP-03: actual Armor and actual Health losses tracked separately
+  for future Super generation; Resentment is Health-only.
+
+Ctrl+D (cycle selected fighter):
+  RES HP current/max | ARM current | STA current/max | SUP current/max
+  DMG HP O requested/actual I requested/actual | ARM O requested/actual I requested/actual
+  ATTR ... base statistics
+O = outgoing most recent damaging transaction; I = incoming most recent.
+Armor-only hit explicitly records 0/0 Health; Health-only records 0/0 Armor.
+Blocks, clashes and whiffs do not overwrite last damage transactions.
+Actual Health loss is limited by life before the hit. Actual Armor loss
+read from the pool before/after. Diagnostics cleared at new round, not KO.
+Existing H and NEU damage amounts continue to display requested HEALTH
+damage (not raw, total or actual loss), so H/NEU may show zero for full
+Armor absorption while the hit/grapple is still valid. Use DMG for Armor.
+
+Current expected A/C/P values (use new match for each "full" test):
+                   Full target Armor       Empty target Armor
+  Balanced -> Balanced (0):  HP 20/10/40   HP 20/10/40
+  Balanced -> Heavy (200):   ARM 20/10/40  HP 17/9/34
+  Heavy -> Balanced (0):     HP 30/15/60   HP 30/15/60
+  Heavy -> Heavy (200):      ARM 30/15/60  HP 26/13/51
+At full Heavy Armor all these hits deal 0 HP damage.
+Example: Balanced Attack vs Heavy with 10 Armor -> 10 ARM, 9 HP.
+  Heavy DMG HP I 9/9 | ARM I 10/10 (other direction fields persist).
+
+MAIN local acceptance (local human-controlled Versus, 100% Life, not Training):
+01 Launch cleanly; both profiles correct (A 750 HP/0 ARM/75 STA/0 SUP;
+   B 1000 HP/200 ARM/50 STA/0 SUP). Attributes unchanged.
+02 A->A ordinary A/C/P Health loss 20/10/40; ARM stays 0.
+03 B->A ordinary A/C/P Health loss 30/15/60; ARM stays 0.
+04 A->B fresh full Armor A/C/P: 20/10/40 ARM, 0 HP.
+05 B->B fresh full Armor A/C/P: 30/15/60 ARM, 0 HP.
+06 Reverse player positions for unlike matchups, same results.
+07 A->B ten ordinary Attacks (20 each) leave ARM 0 and HP 1000. Next Attack
+   deals 17 Health; no negative Armor or additional hit on depletion.
+08 Fresh A->B: 4 Powers + 1 Attack + 1 Control (190 raw, no HP loss);
+   wait for recovery/release and reposition for each hit. B has 10 ARM.
+   Next Attack deals 10 ARM + 9 HP; B ARM 0 / HP 991.
+09 After B Armor depletion, A->B A/C/P Health damage 17/9/34.
+10 B mirror: six Attacks bring ARM 200 -> 20, seventh loses 20 ARM + 9 HP,
+   eighth 26 HP. With depleted ARM, ordinary A/C/P deal 26/13/51 HP.
+11 Both roles: Attack counters Power. Against fresh B, A deals 20 ARM,
+   zero HP; counter timing and interruption unchanged (also test unarmored).
+12 Both roles: Control counters Defense. Against fresh B A deals 10 ARM,
+   zero HP; grapple/release unchanged (also test unarmored).
+13 Both roles: Power counters Control, Pre-Active (CP=5) and Active (CP=2).
+   Against fresh B A deals 40 ARM, zero HP ONCE; normal knockback/recovery.
+14 Defense counters Attack without any Armor/Health loss.
+15 All four same-action clashes remain damage-free, even with Armor.
+16 Neutral A Attack vs B Control: A loses 15 HP, B loses 20 ARM, zero HP;
+   fresh pools, both roles; grapple proceeds. Earlier A hit is not duplicated.
+17 Neutral B Attack vs A Control: B loses 10 ARM, zero HP; A loses 30 HP;
+   fresh pools, both roles; grapple proceeds.
+18 Repeat both neutral transactions after B's Armor has been depleted:
+   previous 03.2 values (A 15/B 17 HP and A 30/B 9 HP respectively).
+19 Defense vs Power: no pool loss, disruption preserved.
+20 Control can still grapple Power in initial startup/recovery; Attack
+   counters Pre-Active Power; all phase boundaries/whiffs unchanged.
+21 Armor-only hits still trigger feedback and the intended status/grapple/
+   knockback; Armor itself does not grant interruption immunity.
+22 No duplicate deductions, negative Armor or stuck fighters.
+23 Ctrl+D requested/actual O/I agrees on both participants, including
+   Armor-only, Health-only, overflow and previously paid Attack.
+24 Stamina/Super unchanged through combat. Next round restores starting
+   Armor/Health/Stamina, resets O/I telemetry, new match Super empty.
+25 Re-run all 16 ordered combat interactions in both player roles;
+   no regression of previously validated mechanics.
+
+TEST edge fixture (ONLY after MAIN passes; restart the game after extraction):
+Overrides only both kfm.const files, not combat.zss. Artificial profiles:
+   A: HP 1, ARM 2, STR 1, RES -25%; B: HP 1, ARM 1, STR 30, RES 100%.
+All other attributes unchanged. Use Versus, fresh match per test unless noted.
+26 A Control vs fresh B: Armor 1 -> 0.5, HP 1, ARM I 0.5/0.5.
+   Against fresh A: Armor 2 -> 1.5, HP 1. Same loss regardless of RES.
+27 A Control vs B twice (wait release; no other hits) depletes ARM exactly,
+   no HP leak; third Control requests/loses 1 HP (minimum), KO.
+28 A Control vs fresh B then Attack: split 0.5 ARM + 1 HP (min), KO.
+29 B mirror Power vs fresh B: 1 ARM, 59 overflow, cap 75% => HP requested
+   15, actual 1, KO. Probe verifies cap isn't bypassed by Armor.
+30 B Power vs fresh A: 2 ARM, 58 overflow, RES -25 clamped to 0;
+   HP requested 58, actual 1, KO (overkill not counted).
+31 Lethal direct counters and Pre-Active/Active Power interception on
+   partial Armor: correct single split and no stuck state at KO/restart.
+   E.g. B Power vs A Control: 2 ARM + HP requested 58/actual 1.
+32 Simultaneous lethal trade: A Attack vs B Control, FIRST deplete B ARM
+   with one isolated A Attack (B HP still 1). Then align actual A/C
+   neutral overlap (NEU pair 1 increments). A loses ARM 2 and HP 1 of
+   requested 13; B loses HP 1 of requested 1. Both transaction results
+   recorded, even if either is evaluated first; reverse player roles.
+   If A connects before grapple instead of simultaneous overlap, retry.
+33 Optional malformed Strength regression: temporarily set fixture A
+   pit_strength = 0 in chars/prototype/kfm.const. Restart. A Attack vs
+   fresh B removes ARM 1 only; next Attack requests 1 HP, KO. A Defense
+   remains zero. Restore fixture or MAIN immediately (do not commit edit).
+34 New round resets the tiny fixture pools and diagnostics. Restore MAIN
+   archive (all 4 files); verify A/B true profiles and absence of fixture.
+   Never commit/test online with artificial stats. If any failure, stop
+   and report exact interaction, roles, observed pools and debug values.
+
+Static verification: 3,310,524 exact-vs-float32 damage-plan cases
+(4 actions, integer STR -10..250, RES -25..125, 21 Armor values);
+157,644 unarmored cases match the 03.2 arithmetic exactly.
+Expected profile/edge fixtures, clamping, overkill and neutral reference
+transactions checked. Source diff preserves all state/animation/velocity/
+control changes, status calls and tested action-spent/count writes.
+MAIN character constants byte-identical to 03.2. These checks do NOT
+compile or execute Ikemen GO; runtime acceptance and rollback remain local.
+
+After passing MAIN, fixture and restore: commit only MAIN files, then
+consider an annotated dev-03.3a tag. 03.3B diminishing Armor grants follows
+only after acceptance. The earlier README below is retained as history;
+where historical notes say "Armor inactive" they refer to 03.2 and earlier.
+-----------------------------------------------------------------------
+
 THE PIT - DEVELOPMENT 03.2a / DESIGN DOCUMENTATION ONLY
 --------------------------------------------------------
 03.2 validated locally by designer: 27/27; 03.1a 26/26;

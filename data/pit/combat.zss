@@ -1,54 +1,89 @@
-# THE PIT - 03.2 Health / Strength / Resistance (contract version 1)
+# THE PIT - 03.3A Armor absorption / Health overflow (contract version 1)
 # Opt in via [Map] pit_core_version = 1 and [Files] st5 = data/pit/combat.zss.
 # Currently for human-controlled 1v1 characters sharing the Prototype state,
 # timing, animation and local-coordinate contract. NOT a complete move API.
 # This file is loaded once per fighter by the engine; no mutable state is shared.
 # All runtime map values are per fighter. No global engine files are edited.
 
-# PIT 03.2: pure damage calculation, explicit source and target attributes.
-# Percentages are whole points. Power uses the validated 200% override.
+# PIT 03.3A: plan raw damage -> Armor -> Resistance on Health overflow.
+# Amounts in hundredths of a point until the Health rounding step.
 # Action: 1 Attack, 2 Defense, 3 Control, 4 Power.
-# Clamp effective Resistance only; the stored base stat is unchanged.
-# Round once after mitigation (positive half-up), minimum 1 for damaging moves.
-# Multiply the percentage numerators before division to avoid early rounding.
-[Function PitBasicDamage(action, strength, resistancePct) ret]
+# Existing 100/0/50/200% multipliers. For a damaging move with malformed
+# zero/negative STR, preserve 03.2's guaranteed minimum by routing one raw
+# point through Armor first. A true zero-damage action stays zero.
+[Function PitBasicRawDamage(action, strength) ret]
 let pitMultiplierPct = cond($action = 1, 100, cond($action = 3, 50, cond($action = 4, 200, 0)));
+let ret = max(0, $strength) * $pitMultiplierPct;
+if $pitMultiplierPct > 0 && $ret <= 0 {
+    let ret = 100;
+}
+
+# Standard eligible basic damage: Armor absorbs the exact available raw damage,
+# unaffected by Resistance. A half point can be absorbed without rounding.
+# A future explicitly Armor-bypassing source may instead plan zero Armor loss.
+[Function PitPlanArmorDamage(rawHundredths, armor) ret]
+let ret = min(max(0, $rawHundredths), max(0, $armor) * 100);
+
+# Resistance affects only the raw remainder. No minimum through full Armor.
+# Same 03.2 effective clamp, rounding and minimum for positive overflow.
+[Function PitPlanHealthDamage(rawHundredths, armorHundredths, resistancePct) ret]
+let pitOverflow = max(0, $rawHundredths - $armorHundredths);
 let pitEffectiveResistance = max(0, min(75, $resistancePct));
 let ret = 0;
-if $pitMultiplierPct > 0 {
-    let pitDamageNumerator = max(0, $strength) * $pitMultiplierPct * (100 - $pitEffectiveResistance);
+if $pitOverflow > 0 {
+    let pitDamageNumerator = $pitOverflow * (100 - $pitEffectiveResistance);
     let ret = max(1, floor(($pitDamageNumerator + 5000) / 10000.0));
 }
 
-# Central Health commit for every basic damage path.
-# sourceID/targetID identify the actual participants, not the current executor.
-# Caller resolves eligibility and computes BOTH requests before a neutral trade.
-# Use absolute damage to bypass native multipliers; read Life after the write.
-# Keep calculated (potentially overkill) damage distinct from actual Health loss.
-# No Armor absorption or Super generation until their own development stages.
-[Function PitApplyHealthDamage(sourceID, targetID, amount)]
-if $amount > 0 {
+# Central commit. The caller plans BOTH directions before a neutral trade.
+# Never re-evaluate eligibility/alive between its two committed directions.
+# Armor is a per-fighter map, not native Life; no LifeAdd on full absorption.
+# Report actual losses independently (no overkill Health credit).
+[Function PitApplyDamage(sourceID, targetID, armorHundredths, healthAmount)]
+if $armorHundredths > 0 || $healthAmount > 0 {
+    let pitArmorRequested = $armorHundredths / 100.0;
+    let pitArmorBefore = max(0, (playerId($targetID),map(pit_armor_current)));
+    if $pitArmorRequested > 0 {
+        let pitArmorAfterPlanned = max(0, $pitArmorBefore - $pitArmorRequested);
+        if $targetID = ID {
+            map(pit_armor_current) := $pitArmorAfterPlanned;
+        } else {
+            mapSet{map: "pit_armor_current"; value: $pitArmorAfterPlanned; redirectID: $targetID}
+        }
+    }
+    let pitArmorAfter = (playerId($targetID),map(pit_armor_current));
+    let pitActualArmorLoss = max(0, $pitArmorBefore - $pitArmorAfter);
     let pitLifeBefore = (playerId($targetID),life);
-    if $targetID = ID {
-        lifeAdd{value: -$amount; absolute: 1; kill: 1}
-    } else {
-        lifeAdd{value: -$amount; absolute: 1; kill: 1; redirectID: $targetID}
+    if $healthAmount > 0 {
+        if $targetID = ID {
+            lifeAdd{value: -$healthAmount; absolute: 1; kill: 1}
+        } else {
+            lifeAdd{value: -$healthAmount; absolute: 1; kill: 1; redirectID: $targetID}
+        }
     }
     let pitLifeAfter = (playerId($targetID),life);
     let pitActualHealthLoss = max(0, $pitLifeBefore - $pitLifeAfter);
     if $sourceID = ID {
-        map(pit_damage_out_requested) := $amount;
+        map(pit_damage_out_requested) := $healthAmount;
         map(pit_damage_out_actual) := $pitActualHealthLoss;
+        map(pit_armor_out_requested) := $pitArmorRequested;
+        map(pit_armor_out_actual) := $pitActualArmorLoss;
     } else {
-        mapSet{map: "pit_damage_out_requested"; value: $amount; redirectID: $sourceID}
+        mapSet{map: "pit_damage_out_requested"; value: $healthAmount; redirectID: $sourceID}
         mapSet{map: "pit_damage_out_actual"; value: $pitActualHealthLoss; redirectID: $sourceID}
+        mapSet{map: "pit_armor_out_requested"; value: $pitArmorRequested; redirectID: $sourceID}
+        mapSet{map: "pit_armor_out_actual"; value: $pitActualArmorLoss; redirectID: $sourceID}
     }
     if $targetID = ID {
-        map(pit_damage_in_requested) := $amount;
+        map(pit_damage_in_requested) := $healthAmount;
         map(pit_damage_in_actual) := $pitActualHealthLoss;
+        map(pit_armor_in_requested) := $pitArmorRequested;
+        map(pit_armor_in_actual) := $pitActualArmorLoss;
     } else {
-        mapSet{map: "pit_damage_in_requested"; value: $amount; redirectID: $targetID}
+        mapSet{map: "pit_damage_in_requested"; value: $healthAmount; redirectID: $targetID}
         mapSet{map: "pit_damage_in_actual"; value: $pitActualHealthLoss; redirectID: $targetID}
+        mapSet{map: "pit_armor_in_requested"; value: $pitArmorRequested; redirectID: $targetID}
+        mapSet{map: "pit_armor_in_actual"; value: $pitActualArmorLoss; redirectID: $targetID}
     }
 }
 
@@ -208,20 +243,24 @@ if !alive || roundState != 2 {
 #===============================================================================
 [StateDef -2]
 
-# THE PIT 03.1 - dormant resource pools, independent for each root fighter.
+# THE PIT 03.3A - independent resource pools; Armor now absorbs damage.
 # Base values come from this fighter's kfm.const [Constants] (read-only).
 # Native life/lifeMax remain authoritative; no duplicate current Health.
 # Reset Armor and Stamina before each round, with an initialization fallback.
 # Super has no generation/spending yet; initialize it in round one only.
 # Cross-round Super retention must be tested when Super becomes functional.
 if !isHelper && map(pit_core_version) = 1 && (roundState < 2 || !map(pit_resources_initialized)) {
-    map(pit_armor_current) := const(pit_armor_start);
+    map(pit_armor_current) := max(0, const(pit_armor_start));
     map(pit_stamina_current) := const(pit_stamina_max);
-    # 03.2: reset damage telemetry before a new round, not on the KO screen.
+    # Reset Armor/Health damage telemetry before a new round, not on the KO screen.
     map(pit_damage_out_requested) := 0;
     map(pit_damage_out_actual) := 0;
     map(pit_damage_in_requested) := 0;
     map(pit_damage_in_actual) := 0;
+    map(pit_armor_out_requested) := 0;
+    map(pit_armor_out_actual) := 0;
+    map(pit_armor_in_requested) := 0;
+    map(pit_armor_in_actual) := 0;
     if roundNo = 1 {
         map(pit_super_current) := 0;
     }
@@ -422,15 +461,19 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     # can resolve custom interactions. Losing contact alone is insufficient.
     # Basic HitDefs are disabled; reject paused participants.
     if map(pit_core_version) = 1 && (p2,map(pit_core_version)) = 1 && alive && (p2,alive) && hitPauseTime = 0 && (p2,hitPauseTime) = 0 {
-        # Snapshot both fighters' source attributes before resolving the pair.
+        # Snapshot both fighters' attributes AND Armor before resolving the pair.
         let pitOwnStrength = const(pit_strength);
         let pitOwnResistance = const(pit_resistance_pct);
         let pitOtherStrength = (p2,const(pit_strength));
         let pitOtherResistance = (p2,const(pit_resistance_pct));
+        let pitOwnArmor = map(pit_armor_current);
+        let pitOtherArmor = (p2,map(pit_armor_current));
         if map(pit_probe_candidate) && map(pit_probe_relation) = 1 && ($pitOwnPhase = 2 || $pitOwnIntercept) && !map(pit_basic_spent) && ($pitOtherTime = 0 || !(p2,map(pit_basic_spent))) {
             if $pitOwnIntercept || ($pitOwnPhase = 2 && ($pitOut || ($pitOtherPhase = 2 && $pitRed) || ($pitOwnAction = 2 && $pitOtherPhase = 2 && $pitIn))) {
-                # The winner supplies Strength and the loser supplies Resistance.
-                let pitCounterDamage = call PitBasicDamage($pitOwnAction, $pitOwnStrength, $pitOtherResistance);
+                # Winner supplies Strength; loser supplies Armor and Resistance.
+                let pitCounterRaw = call PitBasicRawDamage($pitOwnAction, $pitOwnStrength);
+                let pitCounterArmor = call PitPlanArmorDamage($pitCounterRaw, $pitOtherArmor);
+                let pitCounterDamage = call PitPlanHealthDamage($pitCounterRaw, $pitCounterArmor, $pitOtherResistance);
                 map(pit_counter_winner_action) := $pitOwnAction;
                 map(pit_counter_wins) := map(pit_counter_wins) + 1;
                 map(pit_counter_last_winner) := $pitOwnAction;
@@ -443,9 +486,9 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
 
                 # Commit once. Control wins by grappling, Power by disruption.
                 map(pit_basic_spent) := 1;
-                if $pitCounterDamage > 0 {
-                    call PitApplyHealthDamage(ID, $pitOtherID, $pitCounterDamage);
-                    call PitImpact($pitOtherID, $pitCounterDamage);
+                if $pitCounterRaw > 0 {
+                    call PitApplyDamage(ID, $pitOtherID, $pitCounterArmor, $pitCounterDamage);
+                    call PitImpact($pitOtherID, $pitCounterArmor / 100.0 + $pitCounterDamage);
                 }
                 if $pitOwnAction = 3 {
                     # Counter grapple: 32f hold + 24f release = nominal 56f restraint.
@@ -499,35 +542,41 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                 mapSet{map: "pit_neutral_last_pair"; value: $pitNeutralPair; redirectID: $pitOtherID}
                 if $pitNeutralPair = 1 {
                     # Snapshot attacker/recipient roles, independent of executor.
-                    # Both damage requests are computed before either LifeAdd.
+                    # Both pool splits are computed before either damage commit.
                     # Do not charge Attack again if earlier contact already paid.
                     let pitAttackStrength = cond($pitOwnAction = 1, $pitOwnStrength, $pitOtherStrength);
                     let pitControlStrength = cond($pitOwnAction = 3, $pitOwnStrength, $pitOtherStrength);
                     let pitAttackResistance = cond($pitOwnAction = 1, $pitOwnResistance, $pitOtherResistance);
                     let pitControlResistance = cond($pitOwnAction = 3, $pitOwnResistance, $pitOtherResistance);
-                    let pitAttackDamage = call PitBasicDamage(1, $pitAttackStrength, $pitControlResistance);
-                    let pitControlDamage = call PitBasicDamage(3, $pitControlStrength, $pitAttackResistance);
+                    let pitAttackTargetArmor = cond($pitOwnAction = 1, $pitOtherArmor, $pitOwnArmor);
+                    let pitControlTargetArmor = cond($pitOwnAction = 3, $pitOtherArmor, $pitOwnArmor);
+                    let pitAttackRaw = call PitBasicRawDamage(1, $pitAttackStrength);
+                    let pitControlRaw = call PitBasicRawDamage(3, $pitControlStrength);
+                    let pitAttackArmor = call PitPlanArmorDamage($pitAttackRaw, $pitAttackTargetArmor);
+                    let pitControlArmor = call PitPlanArmorDamage($pitControlRaw, $pitControlTargetArmor);
+                    let pitAttackDamage = call PitPlanHealthDamage($pitAttackRaw, $pitAttackArmor, $pitControlResistance);
+                    let pitControlDamage = call PitPlanHealthDamage($pitControlRaw, $pitControlArmor, $pitAttackResistance);
                     let pitAttackPaid = cond($pitOwnAction = 1, map(pit_basic_spent), (p2,map(pit_basic_spent)));
                     map(pit_neutral_last_damage) := cond($pitOwnAction = 1, $pitControlDamage, cond($pitAttackPaid, 0, $pitAttackDamage));
                     mapSet{map: "pit_neutral_last_damage"; value: cond($pitOwnAction = 1, cond($pitAttackPaid, 0, $pitAttackDamage), $pitControlDamage); redirectID: $pitOtherID}
                     if $pitOwnAction = 1 {
                         if !$pitAttackPaid {
-                            call PitApplyHealthDamage(ID, $pitOtherID, $pitAttackDamage);
-                            call PitImpact($pitOtherID, $pitAttackDamage);
+                            call PitApplyDamage(ID, $pitOtherID, $pitAttackArmor, $pitAttackDamage);
+                            call PitImpact($pitOtherID, $pitAttackArmor / 100.0 + $pitAttackDamage);
                         }
-                        call PitApplyHealthDamage($pitOtherID, ID, $pitControlDamage);
-                        call PitImpact(ID, $pitControlDamage);
+                        call PitApplyDamage($pitOtherID, ID, $pitControlArmor, $pitControlDamage);
+                        call PitImpact(ID, $pitControlArmor / 100.0 + $pitControlDamage);
                         map(pit_release_frames) := 12;
                         mapSet{map: "pit_grapple_hold_frames"; value: 37; redirectID: $pitOtherID}
                         selfState{value: 9102; ctrl: 0; redirectID: $pitOtherID}
                         changeState{value: 9103; ctrl: 0}
                     } else {
                         if !$pitAttackPaid {
-                            call PitApplyHealthDamage($pitOtherID, ID, $pitAttackDamage);
-                            call PitImpact(ID, $pitAttackDamage);
+                            call PitApplyDamage($pitOtherID, ID, $pitAttackArmor, $pitAttackDamage);
+                            call PitImpact(ID, $pitAttackArmor / 100.0 + $pitAttackDamage);
                         }
-                        call PitApplyHealthDamage(ID, $pitOtherID, $pitControlDamage);
-                        call PitImpact($pitOtherID, $pitControlDamage);
+                        call PitApplyDamage(ID, $pitOtherID, $pitControlArmor, $pitControlDamage);
+                        call PitImpact($pitOtherID, $pitControlArmor / 100.0 + $pitControlDamage);
                         mapSet{map: "pit_release_frames"; value: 12; redirectID: $pitOtherID}
                         map(pit_grapple_hold_frames) := 37;
                         selfState{value: 9103; ctrl: 0; redirectID: $pitOtherID}
@@ -562,12 +611,14 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
             let pitReleaseProtected = (p2,map(pit_release_count)) > 0 && gameTime < (p2,map(pit_release_tick)) + (p2,map(pit_release_frames));
             let pitCanGrip = $pitGroundTarget && $pitOtherState != 9102 && $pitOtherState != 9103 && !$pitReleaseProtected;
             if !$pitWaitWinner && ($pitOwnAction != 3 || $pitCanGrip) && (p2,stateType != L) && $pitOtherState != 9102 && $pitOtherState != 9103 {
-                let pitBasicDamage = call PitBasicDamage($pitOwnAction, $pitOwnStrength, $pitOtherResistance);
+                let pitBasicRaw = call PitBasicRawDamage($pitOwnAction, $pitOwnStrength);
+                let pitBasicArmor = call PitPlanArmorDamage($pitBasicRaw, $pitOtherArmor);
+                let pitBasicDamage = call PitPlanHealthDamage($pitBasicRaw, $pitBasicArmor, $pitOtherResistance);
                 map(pit_basic_spent) := 1;
                 map(pit_basic_hits) := map(pit_basic_hits) + 1;
                 map(pit_basic_last_damage) := $pitBasicDamage;
-                call PitApplyHealthDamage(ID, $pitOtherID, $pitBasicDamage);
-                call PitImpact($pitOtherID, $pitBasicDamage);
+                call PitApplyDamage(ID, $pitOtherID, $pitBasicArmor, $pitBasicDamage);
+                call PitImpact($pitOtherID, $pitBasicArmor / 100.0 + $pitBasicDamage);
                 if $pitOwnAction = 3 {
                     mapSet{map: "pit_release_frames"; value: 12; redirectID: $pitOtherID}
                     map(pit_grapple_hold_frames) := 37;
@@ -630,8 +681,8 @@ appendToClipboard{text: " | LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL
 # Existing combat diagnostics are retained verbatim above.
 if !isHelper && map(pit_core_version) = 1 {
     appendToClipboard{text: "\nRES HP %v/%v | ARM %v | STA %v/%v | SUP %v/%v"; params: life, lifeMax, map(pit_armor_current), map(pit_stamina_current), const(pit_stamina_max), map(pit_super_current), const(pit_super_max)}
-    appendToClipboard{text: " | DMG O %v/%v I %v/%v"; params: map(pit_damage_out_requested), map(pit_damage_out_actual), map(pit_damage_in_requested), map(pit_damage_in_actual)}
-    appendToClipboard{text: " | STR %v MGT %v BRU %v RES %v DEF %v"; params: const(pit_strength), const(pit_might), const(pit_brutality_pct), const(pit_resistance_pct), const(pit_defense)}
+    appendToClipboard{text: "\nDMG HP O %v/%v I %v/%v | ARM O %v/%v I %v/%v"; params: map(pit_damage_out_requested), map(pit_damage_out_actual), map(pit_damage_in_requested), map(pit_damage_in_actual), map(pit_armor_out_requested), map(pit_armor_out_actual), map(pit_armor_in_requested), map(pit_armor_in_actual)}
+    appendToClipboard{text: "\nATTR STR %v MGT %v BRU %v RES %v DEF %v"; params: const(pit_strength), const(pit_might), const(pit_brutality_pct), const(pit_resistance_pct), const(pit_defense)}
     appendToClipboard{text: " | SPD %v AGI %v VIT %v CON %v | BL %v RNT %v STG %v"; params: const(pit_speed), const(pit_agility), const(pit_vitality), const(pit_constitution), const(pit_bloodlust_pct), const(pit_resentment_pct), const(pit_strategy_pct)}
 }
 
