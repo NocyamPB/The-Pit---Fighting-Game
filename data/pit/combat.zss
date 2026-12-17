@@ -1,4 +1,4 @@
-# THE PIT - 02.6.2 Power Pre-Active Counter (contract version 1)
+# THE PIT - 03.1 Attribute Configuration on 02.6.2 (contract version 1)
 # Opt in via [Map] pit_core_version = 1 and [Files] st5 = data/pit/combat.zss.
 # Currently for human-controlled 1v1 characters sharing the Prototype state,
 # timing, animation and local-coordinate contract. NOT a complete move API.
@@ -165,6 +165,35 @@ if !alive || roundState != 2 {
 # States that are always executed (use StateDef -2)
 #===============================================================================
 [StateDef -2]
+
+# THE PIT 03.1 - dormant resource pools, independent for each root fighter.
+# Base values come from this fighter's kfm.const [Constants] (read-only).
+# Native life/lifeMax remain authoritative; no duplicate current Health.
+# Reset Armor and Stamina before each round, with an initialization fallback.
+# Super has no generation/spending yet; initialize it in round one only.
+# Cross-round Super retention must be tested when Super becomes functional.
+if !isHelper && map(pit_core_version) = 1 && (roundState < 2 || !map(pit_resources_initialized)) {
+    map(pit_armor_current) := 0;
+    map(pit_stamina_current) := const(pit_stamina_max);
+    if roundNo = 1 {
+        map(pit_super_current) := 0;
+    }
+    map(pit_resources_initialized) := 1;
+}
+
+# TEST FIXTURE ONLY: independent writes after first damage during round 1.
+# This block is absent from the MAIN patch. Never commit this file.
+if !isHelper && map(pit_core_version) = 1 {
+    if roundNo = 1 && roundState < 2 {
+        map(pit_03_1_fixture_written) := 0;
+    }
+    if roundNo = 1 && roundState = 2 && alive && life < lifeMax && !map(pit_03_1_fixture_written) {
+        map(pit_armor_current) := 11;
+        map(pit_stamina_current) := 17;
+        map(pit_super_current) := 25;
+        map(pit_03_1_fixture_written) := 1;
+    }
+}
 
 # No directional guard for Pit fighters. Defense is a dedicated action.
 if roundState = 2 && !isHelper {
@@ -551,7 +580,13 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
 # R = victim release count / target / elapsed (separate from the hold).
 let pitLockLeft = max(0, map(pit_unstable_until) - gameTime);
 displayToClipboard{text: "PIT %v/%v t=%v | OPP %v/%v t=%v | W=%v G=%v C=%v N=%v | NEU %v/%v/%v | H %v/%v | U=%v R=%v/%v/%v"; params: map(pit_action), map(pit_phase), time, map(pit_probe_other_action), map(pit_probe_other_phase), map(pit_probe_other_time), map(pit_probe_relation), map(pit_probe_geometry), map(pit_probe_candidate), map(pit_probe_count), map(pit_neutral_count), map(pit_neutral_last_pair), map(pit_neutral_last_damage), map(pit_basic_hits), map(pit_basic_last_damage), $pitLockLeft, map(pit_release_count), map(pit_release_frames), map(pit_release_elapsed)}
-appendToClipboard{text: "LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL %v/%v/%v D=%v CP=%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_relation), map(pit_probe_last_geometry), map(pit_counter_wins), map(pit_counter_losses), map(pit_counter_last_winner), map(pit_counter_last_loser), map(pit_clash_count), map(pit_clash_last_action), map(pit_clash_last_delta), map(pit_clash_last_candidate_delta), map(pit_counter_last_phase)}
+appendToClipboard{text: " | LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL %v/%v/%v D=%v CP=%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_relation), map(pit_probe_last_geometry), map(pit_counter_wins), map(pit_counter_losses), map(pit_counter_last_winner), map(pit_counter_last_loser), map(pit_clash_count), map(pit_clash_last_action), map(pit_clash_last_delta), map(pit_clash_last_candidate_delta), map(pit_counter_last_phase)}
 
-
+# 03.1 read-only attribute and resource diagnostics. Percentages are whole points.
+# Existing combat diagnostics are retained verbatim above.
+if !isHelper && map(pit_core_version) = 1 {
+    appendToClipboard{text: "\nRES HP %v/%v | ARM %v | STA %v/%v | SUP %v/%v"; params: life, lifeMax, map(pit_armor_current), map(pit_stamina_current), const(pit_stamina_max), map(pit_super_current), const(pit_super_max)}
+    appendToClipboard{text: " | STR %v MGT %v BRU %v RES %v DEF %v"; params: const(pit_strength), const(pit_might), const(pit_brutality_pct), const(pit_resistance_pct), const(pit_defense)}
+    appendToClipboard{text: " | SPD %v AGI %v VIT %v CON %v | BL %v RNT %v STG %v"; params: const(pit_speed), const(pit_agility), const(pit_vitality), const(pit_constitution), const(pit_bloodlust_pct), const(pit_resentment_pct), const(pit_strategy_pct)}
+}
 

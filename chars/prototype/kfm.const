@@ -91,6 +91,28 @@ down.bounce.yaccel = .4               ;Vertical acceleration for player bouncing
 down.bounce.groundlevel = 12          ;Y-position at which player bouncing off the ground touches the ground again **MUGEN 1.0**
 down.friction.threshold = .05         ;If the player's speed drops below this threshold while lying down, stop his movement **MUGEN 1.0**
 
+
+; The Pit 03.1 - immutable base attribute configuration (prototype, not Logan).
+; Health capacity is [Data] life above. Do not duplicate it here.
+; Armor starts at 0 each round and has no fixed maximum.
+; Percentage values are whole percentage points: 10 means 10%, not 0.10.
+; No attribute except native life changes combat until its own milestone.
+[Constants]
+pit_stamina_max = 75 ; points; creation range 25..100
+pit_super_max = 200 ; points; 100/150/200/250, 50 per node
+pit_strength = 20 ; raw damage base; no approved maximum
+pit_might = 5 ; rating 1..10
+pit_brutality_pct = 100 ; percent; prototype only
+pit_resistance_pct = 0 ; percent; cap unresolved
+pit_defense = 5 ; rating 1..10; NOT native defence
+pit_speed = 5 ; rating 1..10
+pit_agility = 5 ; rating 1..10
+pit_vitality = 5 ; rating 1..10
+pit_constitution = 5 ; rating 1..10
+pit_bloodlust_pct = 60 ; percent; provisional
+pit_resentment_pct = 20 ; percent; provisional
+pit_strategy_pct = 100 ; percent; provisional
+
 ;Default language victory quotes (optional).  **MUGEN 1.0**
 ;If this section is included, the default language victory quotes must be in English.
 [Quotes]

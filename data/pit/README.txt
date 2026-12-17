@@ -32,9 +32,94 @@ required animations 200,1300,800,240,5005,9101,9102,9103; shared states 9100-910
 and -2 not redefined locally. No native HitDef in basic states. command.zss
 checks pit_unstable_until. Supported scope: human 1v1 Pit vs Pit, not legacy AI.
 
-02.6.1 locally accepted; 02.6.2 runtime validation pending. Verify observed
+02.6.1 locally accepted; 02.6.2 subsequently reported locally validated (17/17). Verify observed
 Power t=7/8/15/16/21/22 boundaries and both player roles; test distant whiffs,
 A/P counters, P/P clashes, D/P neutral, damage once, no native hits, recovery.
 Engine ordering may affect exact observed timing; compare both roles.
 Phase 03.4 must scale the two Power startup segments consistently with animation
 and own/opponent classification; do not treat phase 5 as active or recovery.
+THE PIT - DEVELOPMENT 03.1 / attribute configuration
+02.6.2 runtime validation was subsequently reported PASS (17/17).
+Source archive combat.zss matches the Handover r2 SHA-256.
+Online 02.7 remains pending; freeze the complete 02.6.2 game separately.
+Do not use these patches on the frozen online build.
+
+Install MAIN package into game root (chars/ and data/), replacing 4 files.
+Character kfm.const [Data] life remains native max Health; life/lifeMax
+are the live Health values. Native attack and defence remain 100.
+Custom base attributes are [Constants] per fighter, read via const().
+Armor is an uncapped pool, reset to zero; Stamina starts at its own max;
+Super starts empty. Only the custom resource maps are written in 03.1.
+Super carryover is not claimed: confirm actual engine behavior with fixture.
+Resource maps: pit_armor_current, pit_stamina_current, pit_super_current.
+No modifier fields are allocated until the effects actually need them.
+Never overwrite the base constants with transient effects.
+Percent fields use whole percentage points (10 means 10%); convert once
+in future calculations. Numeric config ranges are documented, not enforced.
+Strength 20 and Resistance 0 preserve the fixed 20/0/10/40 prototype;
+other custom attributes are inert, NOT the Logan profile.
+No new costs, damage calculations, movement, timers, exhaustion, Super gain,
+armor absorption or native meter replacement. Existing combat contract v1
+and both original combat diagnostic lines remain intact.
+
+CTRL+D: cycle selected fighters; use the existing debug system.
+RES HP current/max | ARM current | STA current/max | SUP current/max
+ATTR STR MGT BRU RES DEF (BRU/RES percent)
+ATTR SPD AGI VIT CON | BL RNT STG (generation percentages)
+Baseline: HP 1000/1000, ARM 0, STA 75/75, SUP 0/200;
+STR 20 MGT 5 BRU 100 RES 0 DEF 5; SPD AGI VIT CON all 5;
+BL 60 RNT 20 STG 100. Use 100% engine Life setting.
+Super is a Pit-specific pool; the native Power display is unrelated.
+Use local human-controlled 1v1 Versus, not Training (auto recovery).
+No engine executable was supplied, so syntax/runtime acceptance remains local.
+
+Optional TEST FIXTURE (separate ZIP, install only AFTER main regression pass):
+- Overlays shared combat.zss and Prototype B's kfm.const.
+- B has Health 750; STA 50; SUP 150; STR 30; MGT 8; BRU 250;
+  RES 15; DEF 7; SPD 4; AGI 7; VIT 3; CON 8; BL 80; RNT 25; STG 120.
+- Prototype A is unchanged; B stats are diagnostic, not canon.
+- On first nonlethal damage per fighter in round 1, TEST code writes
+  ARM 11, STA 17 and SUP 25, once. The core must still apply fixed damage;
+  Armor does not absorb it. Observe these values on the injured fighter
+  only. After a second hit/state change they should persist.
+- Finish round 1 without resetting the match. Round 2 starts with full
+  native Health, Armor 0, own full Stamina. Super 25 if retained by engine;
+  record observed result, not a pass/fail for future carryover.
+- Repeat with player roles reversed. Restart a match; fixture values begin
+  at full Stamina / Armor 0 / Super 0.
+- Immediately reinstall MAIN ZIP after fixture testing; verify baseline
+  diagnostics and no injected resources on hit before committing.
+  Never commit or use the fixture for online matches.
+
+03.1 acceptance (local):
+01 Launch without error; both fighters selectable in local Versus.
+02 A and B display correct baseline base stats and resource pools.
+03 Confirm native Health falls by fixed damage and no duplicate Health.
+04 A/D/C/P whiffs: no damage, no resource costs.
+05 A/C/P ordinary hits: 20/10/40 once, roles reversed.
+06 All direct counters remain correct (A>P, D>A, C>D, P>C).
+07 Four same-action clashes remain damage-free; 30f Unstable.
+08 A/C neutral contact deals 20 to Control, 10 to Attack; grapple persists.
+09 D/P neutral contact blocks damage but permits disruption.
+10 Ordinary Power: 30f Unstable, 12f knockback; direct counter 48f.
+11 Ordinary grapple hold 37f + 12f release; counter 32f + 24f release.
+12 Power startup 0..7, pre-active 8..15, active 16..21, recovery 22..41.
+13 Power vs Control pre-active CP=5, active CP=2; 40 damage once.
+14 Control may grapple in first 8 or recovery; no distant interception.
+15 Attack still counters pre-active; P/P and D/P unchanged.
+16 No stuck controls, native HitDef or extra damage; both player roles.
+17 After round transition, full HP/STA, empty Armor; Super remains zero.
+18 Fixture: independent config values on A/B in both roles, A vs A too.
+19 Fixture: first hit writes ONLY target's test resource values.
+20 Fixture: subsequent hits/actions do not overwrite those pools mid-round;
+   B's custom STR/RES/etc remain dormant; fixed damage unchanged.
+21 Fixture: round 2 resets ARM/STA; log observed SUP carryover separately.
+22 New match starts correctly; restore MAIN and confirm no test writes.
+23 Full original combat wheel regression (all 16 ordered matchups).
+
+For original conditions, report PASS/FAIL with reproduction and debug/error logs.
+Never interpret static checks as runtime validation.
+
+03.1a debug-only: explicit line break before resource diagnostics and
+separators between appended blocks. No gameplay or attribute changes.
+Use matching 03.1a fixture and restore this MAIN archive after testing.
