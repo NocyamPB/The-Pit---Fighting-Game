@@ -1,4 +1,4 @@
-# THE PIT - 02.6 Shared Combat Framework (contract version 1)
+# THE PIT - 02.6.2 Power Pre-Active Counter (contract version 1)
 # Opt in via [Map] pit_core_version = 1 and [Files] st5 = data/pit/combat.zss.
 # Currently for human-controlled 1v1 characters sharing the Prototype state,
 # timing, animation and local-coordinate contract. NOT a complete move API.
@@ -194,7 +194,8 @@ if roundState = 2 && !isHelper && alive {
 # THE PIT 02.3 - phase observation, not yet counter resolution.
 # Action: 0 outside tracked moves, 1 Attack, 2 Defense, 3 Control, 4 Power.
 # Phase: 0 outside tracked moves, 1 startup, 2 active, 3 recovery,
-#        4 native successful throw/parry follow-through (not classified yet).
+#        4 successful grapple/legacy follow-through, 5 Power Pre-Active.
+# Phase 5 remains startup for normal contact, vulnerability and future Stamina.
 map(pit_action) := 0;
 map(pit_phase) := 0;
 
@@ -227,8 +228,10 @@ if stateNo = 200 {
     }
 } else if stateNo = 240 {
     map(pit_action) := 4;
-    if time < 16 {
+    if time < 8 {
         map(pit_phase) := 1;
+    } else if time < 16 {
+        map(pit_phase) := 5;
     } else if time < 22 {
         map(pit_phase) := 2;
     } else {
@@ -279,7 +282,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
         map(pit_probe_other_phase) := cond($pitOtherTime < 10, 1, cond($pitOtherTime < 14, 2, 3));
     } else if $pitOtherState = 240 {
         map(pit_probe_other_action) := 4;
-        map(pit_probe_other_phase) := cond($pitOtherTime < 16, 1, cond($pitOtherTime < 22, 2, 3));
+        map(pit_probe_other_phase) := cond($pitOtherTime < 8, 1, cond($pitOtherTime < 16, 5, cond($pitOtherTime < 22, 2, 3)));
     } else if $pitOtherState = 9100 {
         map(pit_probe_other_action) := p2,map(pit_counter_winner_action);
         map(pit_probe_other_phase) := 3;
@@ -323,7 +326,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     # active contact direction (or two active red boxes intersect).
     # This is not a decision about which action legally lands. It does
     # not yet check same-action tolerance, hit flags, or hit history.
-    if $pitOwnPhase >= 1 && $pitOwnPhase <= 2 && $pitOtherPhase >= 1 && $pitOtherPhase <= 2 {
+    if ($pitOwnPhase = 1 || $pitOwnPhase = 2 || $pitOwnPhase = 5) && ($pitOtherPhase = 1 || $pitOtherPhase = 2 || $pitOtherPhase = 5) {
         if ($pitOwnPhase = 2 && $pitOut) || ($pitOtherPhase = 2 && $pitIn) || ($pitOwnPhase = 2 && $pitOtherPhase = 2 && $pitRed) {
             map(pit_probe_candidate) := 1;
         }
@@ -344,19 +347,29 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     }
     map(pit_probe_prev) := map(pit_probe_candidate);
 
-    # THE PIT 02.4B.1 - only the ACTIVE winner may commit a direct counter.
+    # THE PIT 02.6.2: incoming ACTIVE Control contact is an intercept opportunity
+    # for Power during Pre-Active (8..15) and Active (16..21). No early Clsn1,
+    # no remote counter, no startup armor against Attack or other actions.
+    # Compute mirrored predicates so a Control evaluation defers its ordinary
+    # grapple to the SAME Power winner even when Control is processed first.
+    let pitOwnIntercept = $pitOwnAction = 4 && ($pitOwnPhase = 5 || $pitOwnPhase = 2) && $pitOtherAction = 3 && $pitOtherPhase = 2 && $pitIn;
+    let pitOtherIntercept = $pitOtherAction = 4 && ($pitOtherPhase = 5 || $pitOtherPhase = 2) && $pitOwnAction = 3 && $pitOwnPhase = 2 && $pitOut;
+
+    # Only the ACTIVE winner or the narrow Power intercept may commit.
     # Only fighters opting into this version of the shared state contract
     # can resolve custom interactions. Losing contact alone is insufficient.
     # Basic HitDefs are disabled; reject paused participants.
     if map(pit_core_version) = 1 && (p2,map(pit_core_version)) = 1 && alive && (p2,alive) && hitPauseTime = 0 && (p2,hitPauseTime) = 0 {
-        if map(pit_probe_candidate) && map(pit_probe_relation) = 1 && $pitOwnPhase = 2 && !map(pit_basic_spent) && ($pitOtherTime = 0 || !(p2,map(pit_basic_spent))) {
-            if $pitOut || ($pitOtherPhase = 2 && $pitRed) || ($pitOwnAction = 2 && $pitOtherPhase = 2 && $pitIn) {
+        if map(pit_probe_candidate) && map(pit_probe_relation) = 1 && ($pitOwnPhase = 2 || $pitOwnIntercept) && !map(pit_basic_spent) && ($pitOtherTime = 0 || !(p2,map(pit_basic_spent))) {
+            if $pitOwnIntercept || ($pitOwnPhase = 2 && ($pitOut || ($pitOtherPhase = 2 && $pitRed) || ($pitOwnAction = 2 && $pitOtherPhase = 2 && $pitIn))) {
                 # Baseline STR 20, fixed provisional damage, no native follow-up.
                 let pitCounterDamage = call PitBasicDamage($pitOwnAction);
                 map(pit_counter_winner_action) := $pitOwnAction;
                 map(pit_counter_wins) := map(pit_counter_wins) + 1;
                 map(pit_counter_last_winner) := $pitOwnAction;
                 map(pit_counter_last_loser) := $pitOtherAction;
+                map(pit_counter_last_phase) := $pitOwnPhase;
+                mapSet{map: "pit_counter_last_phase"; value: $pitOwnPhase; redirectID: $pitOtherID}
                 mapSet{map: "pit_counter_last_winner"; value: $pitOwnAction; redirectID: $pitOtherID}
                 mapSet{map: "pit_counter_last_loser"; value: $pitOtherAction; redirectID: $pitOtherID}
                 mapAdd{map: "pit_counter_losses"; value: 1; redirectID: $pitOtherID}
@@ -468,7 +481,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
         # Defer a losing contact if the active winner can commit a direct counter.
         # Damage-only Attack never changes the target state or velocity.
         if stateNo = $pitOwnState && p2StateNo = $pitOtherState && $pitOwnPhase = 2 && !map(pit_basic_spent) && $pitOut && $pitOwnAction != 2 && (p2,alive) {
-            let pitWaitWinner = map(pit_probe_candidate) && map(pit_probe_relation) = 2 && $pitOtherPhase = 2 && ($pitOtherTime = 0 || !(p2,map(pit_basic_spent))) && ($pitIn || $pitRed || ($pitOtherAction = 2 && $pitOut));
+            let pitWaitWinner = map(pit_probe_candidate) && map(pit_probe_relation) = 2 && ($pitOtherTime = 0 || !(p2,map(pit_basic_spent))) && ($pitOtherIntercept || ($pitOtherPhase = 2 && ($pitIn || $pitRed || ($pitOtherAction = 2 && $pitOut))));
             # Counter- and Power-Unstable opponents remain valid grapple targets.
             # Only actual grapple/held states and the brief release-specific
             # protection prohibit another grapple; not Unstable in general.
@@ -522,6 +535,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     map(pit_counter_losses) := 0;
     map(pit_counter_last_winner) := 0;
     map(pit_counter_last_loser) := 0;
+    map(pit_counter_last_phase) := 0;
     map(pit_counter_winner_action) := 0;
     map(pit_clash_count) := 0;
     map(pit_clash_last_action) := 0;
@@ -537,7 +551,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
 # R = victim release count / target / elapsed (separate from the hold).
 let pitLockLeft = max(0, map(pit_unstable_until) - gameTime);
 displayToClipboard{text: "PIT %v/%v t=%v | OPP %v/%v t=%v | W=%v G=%v C=%v N=%v | NEU %v/%v/%v | H %v/%v | U=%v R=%v/%v/%v"; params: map(pit_action), map(pit_phase), time, map(pit_probe_other_action), map(pit_probe_other_phase), map(pit_probe_other_time), map(pit_probe_relation), map(pit_probe_geometry), map(pit_probe_candidate), map(pit_probe_count), map(pit_neutral_count), map(pit_neutral_last_pair), map(pit_neutral_last_damage), map(pit_basic_hits), map(pit_basic_last_damage), $pitLockLeft, map(pit_release_count), map(pit_release_frames), map(pit_release_elapsed)}
-appendToClipboard{text: "LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL %v/%v/%v D=%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_relation), map(pit_probe_last_geometry), map(pit_counter_wins), map(pit_counter_losses), map(pit_counter_last_winner), map(pit_counter_last_loser), map(pit_clash_count), map(pit_clash_last_action), map(pit_clash_last_delta), map(pit_clash_last_candidate_delta)}
+appendToClipboard{text: "LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL %v/%v/%v D=%v CP=%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_relation), map(pit_probe_last_geometry), map(pit_counter_wins), map(pit_counter_losses), map(pit_counter_last_winner), map(pit_counter_last_loser), map(pit_clash_count), map(pit_clash_last_action), map(pit_clash_last_delta), map(pit_clash_last_candidate_delta), map(pit_counter_last_phase)}
 
 
 
