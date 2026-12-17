@@ -1,9 +1,19 @@
-# THE PIT - 03.3B Armor grants / diminishing returns / preliminary HUD (contract version 1)
+# THE PIT - 03.4A ground Speed / Armor HUD alignment (contract version 1)
 # Opt in via [Map] pit_core_version = 1 and [Files] st5 = data/pit/combat.zss.
 # Currently for human-controlled 1v1 characters sharing the Prototype state,
 # timing, animation and local-coordinate contract. NOT a complete move API.
 # This file is loaded once per fighter by the engine; no mutable state is shared.
 # All runtime map values are per fighter. HUD font registration is visual only.
+
+# PIT 03.4A: shared attribute-rate and rounded-duration calculations.
+# ATTR-01: rating 5 is baseline; each point changes the rate by 12.5%.
+# No cap on ratings here (temporary effects may exceed creation range).
+# Defensive minimum rate 0.25 protects against malformed data, not canon.
+[Function PitAttributeRate(rating) ret]
+let ret = max(0.25, 1.0 + 0.125 * ($rating - 5));
+
+[Function PitScaledFrames(baseFrames, rate, minimum) ret]
+let ret = max($minimum, floor($baseFrames / max(0.25, $rate) + 0.5));
 
 # PIT 03.3A: plan raw damage -> Armor -> Resistance on Health overflow.
 # Amounts in hundredths of a point until the Health rounding step.
@@ -189,14 +199,16 @@ if !isHelper && map(pit_core_version) = 1 && alive && roundState = 2 && $baseAmo
 # Exact amount remains visible if Armor > LifeMax. Use fixed side, not facing.
 [Function PitDrawArmorHUD()]
 let pitHudArmor = max(0, map(pit_armor_current));
-let pitHudWidth = min(435.0, 435.0 * $pitHudArmor / max(1, lifeMax));
+# Native LifeBar slopes inward at its bottom. Anchor the strip at the
+# observed lower edge rather than at the center coordinate of the sprite.
+let pitHudWidth = min(431.0, 431.0 * $pitHudArmor / max(1, lifeMax));
 if $pitHudArmor > 0 {
     text{
         text: "A";
         font: F10;
         localcoord: 1280, 720;
         align: 1;
-        pos: cond(teamSide = 1, 595 - $pitHudWidth, 684), 62;
+        pos: cond(teamSide = 1, 578 - $pitHudWidth, 701), 62;
         scale: $pitHudWidth / 4.0, 1.25;
         removetime: 1;
         layerno: 2;
@@ -210,7 +222,7 @@ text{
     bank: 0;
     localcoord: 1280, 720;
     align: cond(teamSide = 1, 1, -1);
-    pos: cond(teamSide = 1, 160, 1119), 78;
+    pos: cond(teamSide = 1, 147, 1132), 78;
     scale: 0.65, 0.65;
     color: 180, 220, 255, 256;
     removetime: 1;
@@ -239,6 +251,90 @@ if $frames > 0 {
         map(pit_unstable_until) := max(map(pit_unstable_until), gameTime + $frames);
     } else {
         mapSet{map: "pit_unstable_until"; value: max((p2,map(pit_unstable_until)), gameTime + $frames); redirectID: $targetID}
+    }
+}
+
+# PIT 03.4A: shared locomotion. Native commands, stopping behavior,
+# friction, AI branches, animations and input availability remain unchanged.
+# Only voluntary ground walk/run speed is scaled here. Do not multiply
+# global velocity, knockback, grapple movement, or gravity.
+[StateDef 20; type: S; physics: S; sprpriority: 0;]
+
+let pitRate = call PitAttributeRate(const(pit_speed));
+if command = "holdback"&& !aiLevelF || aiLevelF && map(AIw) = -1 {
+	velSet{x: const(velocity.walk.back.x) * $pitRate}
+} else if command = "holdfwd" && !aiLevelF || aiLevelF && map(AIw) = 1 {
+	velSet{x: const(velocity.walk.fwd.x) * $pitRate}
+}
+if vel x > 0 {
+	if cond(anim = 5, animTime = 0, anim != 20) {
+		changeAnim{value: 20}
+	}
+} else if vel x < 0 {
+	if cond(anim = 5, animTime = 0, anim != 21) {
+		changeAnim{value: 21}
+	}
+}
+
+[StateDef 100; type: S; physics: S; anim: 100; sprpriority: 1;]
+
+let pitRate = call PitAttributeRate(const(pit_speed));
+velSet{x: const(velocity.run.fwd.x) * $pitRate}
+
+assertSpecial{flag: nowalk; flag2: noautoturn}
+
+#the AI should not crouch while running
+if aiLevelF {
+	assertSpecial{flag:nocrouch}
+}
+
+if command != "holdfwd" && !aiLevelF {
+	changeState{value: 0}
+}
+
+# PIT 03.4A: shared crouch transitions for the current Prototype AIR
+# (actions 10 and 12 are 2+2 frames). Preserve native state type/physics
+# and threshold. At nonbaseline rate, pin each original animation element
+# for its scaled time; never let the native animTime end the slow transition.
+[StateDef 10; type: C; physics: C; anim: 10;]
+
+if time = 0 {
+    velMul{x: .75}
+}
+if abs(vel x) < const(movement.crouch.friction.threshold) {
+    velSet{x: 0}
+}
+let pitRate = call PitAttributeRate(const(pit_speed));
+if $pitRate = 1 {
+    if animTime = 0 {
+        changeState{value: 11}
+    }
+} else {
+    let pitTotal = call PitScaledFrames(4, $pitRate, 2);
+    let pitBoundary = call PitScaledFrames(2, $pitRate, 1);
+    let pitSplit = min($pitTotal - 1, $pitBoundary);
+    if time >= $pitTotal {
+        changeState{value: 11}
+    } else {
+        changeAnim{value: 10; elem: cond(time < $pitSplit, 1, 2)}
+    }
+}
+
+[StateDef 12; type: S; physics: S; anim: 12;]
+
+let pitRate = call PitAttributeRate(const(pit_speed));
+if $pitRate = 1 {
+    if animTime = 0 {
+        changeState{value: 0}
+    }
+} else {
+    let pitTotal = call PitScaledFrames(4, $pitRate, 2);
+    let pitBoundary = call PitScaledFrames(2, $pitRate, 1);
+    let pitSplit = min($pitTotal - 1, $pitBoundary);
+    if time >= $pitTotal {
+        changeState{value: 0}
+    } else {
+        changeAnim{value: 12; elem: cond(time < $pitSplit, 1, 2)}
     }
 }
 
@@ -845,6 +941,9 @@ if !isHelper && map(pit_core_version) = 1 {
     appendToClipboard{text: "\nAG SRC %v | BASE %v | FACTOR %v | GAIN %v"; params: map(pit_grant_last_source), map(pit_grant_last_base), map(pit_grant_last_factor), map(pit_grant_last_actual)}
     appendToClipboard{text: "\nATTR STR %v MGT %v BRU %v RES %v DEF %v"; params: const(pit_strength), const(pit_might), const(pit_brutality_pct), const(pit_resistance_pct), const(pit_defense)}
     appendToClipboard{text: " | SPD %v AGI %v VIT %v CON %v | BL %v RNT %v STG %v"; params: const(pit_speed), const(pit_agility), const(pit_vitality), const(pit_constitution), const(pit_bloodlust_pct), const(pit_resentment_pct), const(pit_strategy_pct)}
+    let pitDebugRate = call PitAttributeRate(const(pit_speed));
+    let pitDebugCrouch = call PitScaledFrames(4, $pitDebugRate, 2);
+    appendToClipboard{text: "\nMOV RATE %v | F/B/R %v/%v/%v | VX %v | CR %vf"; params: $pitDebugRate, const(velocity.walk.fwd.x) * $pitDebugRate, const(velocity.walk.back.x) * $pitDebugRate, const(velocity.run.fwd.x) * $pitDebugRate, vel x, $pitDebugCrouch}
 }
 
 # Preliminary 1v1 Armor HUD; draw only for initialized root players in a

@@ -33,43 +33,8 @@ playSnd{value: S $bank, $sound; channel: $c}
 [Function EXFX(time)]
 palFx{time: $time; add: 32, 16, 0; sinadd: 64, 32, 5, 3}
 
-#===============================================================================
-# Walk Override
-#===============================================================================
-[StateDef 20; type: S; physics: S; sprpriority: 0;]
-
-if command = "holdback"&& !aiLevelF || aiLevelF && map(AIw) = -1 {
-	velSet{x: const(velocity.walk.back.x)}
-} else if command = "holdfwd" && !aiLevelF || aiLevelF && map(AIw) = 1 {
-	velSet{x: const(velocity.walk.fwd.x)}
-}
-if vel x > 0 {
-	if cond(anim = 5, animTime = 0, anim != 20) {
-		changeAnim{value: 20}
-	}
-} else if vel x < 0 {
-	if cond(anim = 5, animTime = 0, anim != 21) {
-		changeAnim{value: 21}
-	}
-}
-
-#===============================================================================
-# Run forward Override
-#===============================================================================
-[StateDef 100; type: S; physics: S; anim: 100; sprpriority: 1;]
-
-velSet{x: const(velocity.run.fwd.x)}
-
-assertSpecial{flag: nowalk; flag2: noautoturn}
-
-#the AI should not crouch while running
-if aiLevelF {
-	assertSpecial{flag:nocrouch}
-}
-
-if command != "holdfwd" && !aiLevelF {
-	changeState{value: 0}
-}
+# PIT 03.4A: Walk (20) and Run (100) now live in data/pit/combat.zss.
+# Keep them centralized so pit_speed is the sole attribute source.
 
 #===============================================================================
 # Lose by Time Over

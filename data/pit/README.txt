@@ -1,3 +1,128 @@
+THE PIT - DEVELOPMENT 03.4A / Ground Speed + Armor HUD alignment
+----------------------------------------------------------------
+Prerequisite: 03.3B MAIN, validated locally by designer (all checks passed).
+Keep a local Git commit of 03.3B, and the separate frozen 02.6.2 online
+test build; 02.7 is pending and independent.
+
+MAIN: close Ikemen GO. Extract into game root (where data/ and chars/ exist).
+Replace data/pit/combat.zss, data/pit/README.txt and both characters'
+kfm.zss and kfm.const. The kfm.const files restore production stats.
+Keep the 03.3B HUD assets and fight.def installed. Do not replace them.
+No additional art, native lifebar code, command or engine changes.
+
+Scope:
+- Ground voluntary locomotion uses pit_speed. Shared rate is
+  max(0.25, 1 + 0.125 * (rating - 5)).
+  Rating 5 = 1x; 2 = 0.625x; each rating point = 12.5% of base rate.
+  Lower rate floor is a provisional malformed-input safeguard.
+- State 20 walking and State 100 running moved from identical per-fighter
+  local overrides into data/pit/combat.zss. Only commanded velocity scaled.
+  Native run path stays as-is if accessible; no run/dash command added.
+  Standing/walking animations themselves retain native cadence.
+- Native crouch-down (10) and stand-up (12) are 4 ticks (2+2 elements)
+  on both current prototype AIR files. Speed scales their durations,
+  rounded half-up, with at least 1 tick per element. The boundary and
+  total are rounded independently, then boundary is limited to valid
+  length. Speed 5 follows native animTime logic exactly. Future fighters
+  with different crouch art/timing need authored transition baselines.
+- Not yet changed: jump timing/apex, back-hop, directional turn lock,
+  and Agility (action phases/recovery); no global velocity manipulation,
+  no changes to hitboxes, knockback, grapple displacement, damage or Armor
+  grants. Stamina and Super remain inactive. No new resource effects.
+- Armor HUD width is min(431, 431 * Armor / max(1, LifeMax)).
+  Existing blue fill is retained, shifted toward the portraits by 17
+  motif units, width 435 -> 431 to align with the lower green Health edge.
+  Labels follow outer anchors. Fixed player sides, same y and strip height.
+  Display saturates at Armor >= max Health; actual Armor is uncapped.
+  ARM 0 remains visible; no fill at zero. Coordinate tuning is estimated
+  from the designer's screenshot; requires visual confirmation.
+- Ctrl+D: MOV RATE | F/B/R (commanded forward/backward/run velocities)
+  VX (actual current velocity, positive toward facing direction) |
+  CR (calculated duration of crouch-down or rise in simulation ticks).
+  Debug readings may vary slightly with engine precision or state update
+  order. Test free walking, away from edges, collisions and other forces.
+  CR is the calculated duration, not an independent observed timer.
+
+Production targets (velocities in native local coordinate units per tick):
+ Profile     SPD   AGI   rate     forward    backward    run*     CR
+ Balanced     5     5    1.000    2.400      -2.200      4.600    4
+ Heavy        2     3    0.625    1.500      -1.375      2.875    6
+ *Run only if reachable with preexisting commands. Do not add a new input.
+
+MAIN LOCAL VALIDATION (human-controlled Versus, 100% Life):
+01 Launch, both fighters selectable. Both stats unchanged; Balanced
+   750 HP, 0 Armor, 75 STA, 0/200 SUP; Heavy 1000 HP, 200 Armor,
+   50 STA, 0/150 SUP. No fixture grants. Check both player assignments.
+02 Balanced walk forward and backward: rate 1, F/B 2.4/-2.2 in MOV;
+   confirm VX while moving in open space; no change from 03.3B.
+03 Heavy walks forward/backward visibly slower: rate .625,
+   F/B 1.5/-1.375; compare VX and distance over equal simulation ticks.
+04 Reversed roles, crossed sides, held/released inputs, quick direction
+   changes, edges and player push retain native behavior. Test in open
+   space for exact velocities, not when pushing against boundaries.
+05 Both crouch and rise, both sides; Balanced CR4, Heavy CR6. Hold down
+   then release from full crouch, rapid tap, repeat. Inspect state 10,
+   11, 12 and 0; no sticking, incorrect postures or lost inputs.
+   If possible frame-step/record the transitions: 4 vs 6 ticks each with
+   2+2 vs 3+3 element durations. If unable, record "timing not measured"
+   rather than counting the planned CR readout alone as proof.
+06 If native run accessible, verify rates and release/stop as usual,
+   otherwise mark not applicable. Do not introduce a new run command.
+07 Jump/back-hop in neutral, landing and native automatic turn still
+   behave as in 03.3B; no intentional Speed scaling on those paths.
+08 Armor strips align with lower Health edge, mirrored on both players.
+   A ARM 0 no strip; B ARM 200 ~20% fill. Compare low and full ARM
+   values already available in prior grant fixture testing; in this MAIN
+   no grant hooks remain, so test the initial and depleting fill.
+   Number matches actual Armor, disappears only when bars are hidden,
+   fill vanishes at zero. Health/Power/portraits/timer unaffected.
+09 Ordinary A/C/P damage incl Armor absorption and Resistance on Health
+   overflow remain correct (e.g. A->B with 10 ARM loses 10 ARM / 9 HP).
+10 All four counters, four clashes, neutral Attack-Control and Defense-
+   Power interactions unchanged; test the 16 ordered pairs, both roles.
+   Because speed changes repositioning, use equivalent contact geometry
+   and starting phase when comparing outcomes; a different range is not
+   evidence of a damaged counter rule.
+11 Power Pre-Active/Active interception (once), Attack vs Pre-Active
+   Power, Control vs initial startup/recovery Power, ordinary/counter
+   grapple, persistent Unstable, knockback, whiffs unchanged. No stuck
+   characters, duplicate impacts, unwanted movement during locked states.
+12 Stamina and Super unchanged; ordinary Defense/Power do not grant
+   Armor. Round reset restores initial resources; no ghost HUD glyphs.
+   Test repeat matches and both sides.
+
+TEMPORARY TEST: close game after MAIN validation, extract test ZIP into
+game root. This overwrites only both kfm.const files, not combat logic.
+Balanced Speed 1, Heavy Speed 10, all other attributes remain production.
+ Profile     SPD   AGI   rate    forward    backward    run*     CR
+ Balanced     1     5    0.500   1.200      -1.100      2.300    8
+ Heavy       10     3    1.625   3.900      -3.575      7.475    2
+13 Correct fixture profiles, both roles; observe rate and VX in free
+   walking. Heavy now faster than Balanced (proves Speed not identity).
+14 Crouch entry and exit: 8 vs 2 ticks, 4+4 vs 1+1 elements; no freeze
+   or skipped final state. Same timing caveat as test 05.
+15 Jump, knockback and all other combat behavior independent of fixture
+   Speed. No grants, no other attribute changes. Repeated fights work.
+16 CLOSE game and re-extract MAIN to remove fixture. Check A SPD5 and
+   B SPD2, initial resources, MOV/HUD and no test-only behavior.
+
+Local build notes:
+- Static checks: prior damage, grant and combat resolver source blocks
+  identical to validated 03.3B; other local states preserved; baseline AIR
+  verified; simulated rates, transitions, and archive paths verified.
+- Cannot execute game here. Runtime compile, new state precedence and
+  real animation timing, movement and visual alignment require local pass.
+  Report exact logs on errors. Compare state and debug screenshots.
+- Only after main + fixture + restoration pass: Git commit
+  feat: scale ground movement by speed and align armor HUD
+  Suggested checkpoint dev-03.4a.
+- Next: 03.4B fixed-apex jump and back-hop timing; 03.4C Agility/action
+  phases; 03.4D turn-delay lock. Validate each separately.
+
+PREVIOUS README (historical 03.3B and earlier instructions; do not
+reinstall earlier patches or fixtures over the current build)
+----------------------------------------------------------------
+
 THE PIT - DEVELOPMENT 03.3B / Diminishing Armor Grants + Armor HUD
 -------------------------------------------------------------------
 Prerequisite: 03.3A locally validated (all checks passed, designer report).
