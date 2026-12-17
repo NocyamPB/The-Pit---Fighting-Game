@@ -1,0 +1,11 @@
+; Original 4x4 blue Armor strip glyph; no gameplay resource data.
+[FNT v2]
+fntversion = 2,00
+name = "The Pit Armor Bar"
+[Def]
+Type = bitmap
+BankType = palette
+Size = 4,4
+Spacing = 0,0
+Offset = 0,0
+File = armor_bar.sff

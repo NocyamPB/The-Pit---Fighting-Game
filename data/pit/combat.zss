@@ -1,9 +1,9 @@
-# THE PIT - 03.3A Armor absorption / Health overflow (contract version 1)
+# THE PIT - 03.3B Armor grants / diminishing returns / preliminary HUD (contract version 1)
 # Opt in via [Map] pit_core_version = 1 and [Files] st5 = data/pit/combat.zss.
 # Currently for human-controlled 1v1 characters sharing the Prototype state,
 # timing, animation and local-coordinate contract. NOT a complete move API.
 # This file is loaded once per fighter by the engine; no mutable state is shared.
-# All runtime map values are per fighter. No global engine files are edited.
+# All runtime map values are per fighter. HUD font registration is visual only.
 
 # PIT 03.3A: plan raw damage -> Armor -> Resistance on Health overflow.
 # Amounts in hundredths of a point until the Health rounding step.
@@ -85,6 +85,137 @@ if $armorHundredths > 0 || $healthAmount > 0 {
         mapSet{map: "pit_armor_in_requested"; value: $pitArmorRequested; redirectID: $targetID}
         mapSet{map: "pit_armor_in_actual"; value: $pitActualArmorLoss; redirectID: $targetID}
     }
+}
+
+# PIT 03.3B: source-specific Armor grants, recipient is the calling fighter.
+# Source slots 1..24 are stable per character, one per logical Armor source.
+# A move and its variants may share a slot when they are the same source.
+# Call only once when a grant is earned/committed, not each tick of a move.
+# Each round, factors start at 1 (starting Armor does not consume a grant).
+# Grant = half-up(base * factor); advance exact unrounded factor by 0.75.
+# No minimum: tiny repeat grants may round to 0; no hard resource cap.
+# Invalid/nonpositive/dead/out-of-round requests never alter a counter/pool.
+# No production basic action grants Armor. Test fixture adds isolated callers.
+# Stable 1.0.0 maps have literal keys, so use a small fixed source registry.
+[Function PitGrantArmor(sourceSlot, baseAmount)]
+if !isHelper && map(pit_core_version) = 1 && alive && roundState = 2 && $baseAmount > 0 && $sourceSlot >= 1 && $sourceSlot <= 24 && floor($sourceSlot) = $sourceSlot {
+    let pitFactor = 0;
+    if $sourceSlot = 1 {
+        let pitFactor = map(pit_armor_grant_factor_01);
+        map(pit_armor_grant_factor_01) := $pitFactor * 0.75;
+    } else if $sourceSlot = 2 {
+        let pitFactor = map(pit_armor_grant_factor_02);
+        map(pit_armor_grant_factor_02) := $pitFactor * 0.75;
+    } else if $sourceSlot = 3 {
+        let pitFactor = map(pit_armor_grant_factor_03);
+        map(pit_armor_grant_factor_03) := $pitFactor * 0.75;
+    } else if $sourceSlot = 4 {
+        let pitFactor = map(pit_armor_grant_factor_04);
+        map(pit_armor_grant_factor_04) := $pitFactor * 0.75;
+    } else if $sourceSlot = 5 {
+        let pitFactor = map(pit_armor_grant_factor_05);
+        map(pit_armor_grant_factor_05) := $pitFactor * 0.75;
+    } else if $sourceSlot = 6 {
+        let pitFactor = map(pit_armor_grant_factor_06);
+        map(pit_armor_grant_factor_06) := $pitFactor * 0.75;
+    } else if $sourceSlot = 7 {
+        let pitFactor = map(pit_armor_grant_factor_07);
+        map(pit_armor_grant_factor_07) := $pitFactor * 0.75;
+    } else if $sourceSlot = 8 {
+        let pitFactor = map(pit_armor_grant_factor_08);
+        map(pit_armor_grant_factor_08) := $pitFactor * 0.75;
+    } else if $sourceSlot = 9 {
+        let pitFactor = map(pit_armor_grant_factor_09);
+        map(pit_armor_grant_factor_09) := $pitFactor * 0.75;
+    } else if $sourceSlot = 10 {
+        let pitFactor = map(pit_armor_grant_factor_10);
+        map(pit_armor_grant_factor_10) := $pitFactor * 0.75;
+    } else if $sourceSlot = 11 {
+        let pitFactor = map(pit_armor_grant_factor_11);
+        map(pit_armor_grant_factor_11) := $pitFactor * 0.75;
+    } else if $sourceSlot = 12 {
+        let pitFactor = map(pit_armor_grant_factor_12);
+        map(pit_armor_grant_factor_12) := $pitFactor * 0.75;
+    } else if $sourceSlot = 13 {
+        let pitFactor = map(pit_armor_grant_factor_13);
+        map(pit_armor_grant_factor_13) := $pitFactor * 0.75;
+    } else if $sourceSlot = 14 {
+        let pitFactor = map(pit_armor_grant_factor_14);
+        map(pit_armor_grant_factor_14) := $pitFactor * 0.75;
+    } else if $sourceSlot = 15 {
+        let pitFactor = map(pit_armor_grant_factor_15);
+        map(pit_armor_grant_factor_15) := $pitFactor * 0.75;
+    } else if $sourceSlot = 16 {
+        let pitFactor = map(pit_armor_grant_factor_16);
+        map(pit_armor_grant_factor_16) := $pitFactor * 0.75;
+    } else if $sourceSlot = 17 {
+        let pitFactor = map(pit_armor_grant_factor_17);
+        map(pit_armor_grant_factor_17) := $pitFactor * 0.75;
+    } else if $sourceSlot = 18 {
+        let pitFactor = map(pit_armor_grant_factor_18);
+        map(pit_armor_grant_factor_18) := $pitFactor * 0.75;
+    } else if $sourceSlot = 19 {
+        let pitFactor = map(pit_armor_grant_factor_19);
+        map(pit_armor_grant_factor_19) := $pitFactor * 0.75;
+    } else if $sourceSlot = 20 {
+        let pitFactor = map(pit_armor_grant_factor_20);
+        map(pit_armor_grant_factor_20) := $pitFactor * 0.75;
+    } else if $sourceSlot = 21 {
+        let pitFactor = map(pit_armor_grant_factor_21);
+        map(pit_armor_grant_factor_21) := $pitFactor * 0.75;
+    } else if $sourceSlot = 22 {
+        let pitFactor = map(pit_armor_grant_factor_22);
+        map(pit_armor_grant_factor_22) := $pitFactor * 0.75;
+    } else if $sourceSlot = 23 {
+        let pitFactor = map(pit_armor_grant_factor_23);
+        map(pit_armor_grant_factor_23) := $pitFactor * 0.75;
+    } else if $sourceSlot = 24 {
+        let pitFactor = map(pit_armor_grant_factor_24);
+        map(pit_armor_grant_factor_24) := $pitFactor * 0.75;
+    }
+    let pitGrant = max(0, floor($baseAmount * $pitFactor + 0.5));
+    let pitArmorBefore = max(0, map(pit_armor_current));
+    map(pit_armor_current) := $pitArmorBefore + $pitGrant;
+    map(pit_grant_last_source) := $sourceSlot;
+    map(pit_grant_last_base) := $baseAmount;
+    map(pit_grant_last_factor) := $pitFactor;
+    map(pit_grant_last_actual) := max(0, map(pit_armor_current) - $pitArmorBefore);
+}
+
+# Read-only preliminary HUD. Native life is unchanged, and no native
+# Guard/Stun/Power/Red Life values are repurposed. F10 is an original square
+# glyph registered in the supplied 1280x720 fight.def; F8 is the motif font.
+# Blue width shows Armor/LifeMax (clamped visually only, never mechanically).
+# Exact amount remains visible if Armor > LifeMax. Use fixed side, not facing.
+[Function PitDrawArmorHUD()]
+let pitHudArmor = max(0, map(pit_armor_current));
+let pitHudWidth = min(435.0, 435.0 * $pitHudArmor / max(1, lifeMax));
+if $pitHudArmor > 0 {
+    text{
+        text: "A";
+        font: F10;
+        localcoord: 1280, 720;
+        align: 1;
+        pos: cond(teamSide = 1, 595 - $pitHudWidth, 684), 62;
+        scale: $pitHudWidth / 4.0, 1.25;
+        removetime: 1;
+        layerno: 2;
+        hidewithbars: 1;
+    }
+}
+text{
+    text: "ARM %v";
+    params: $pitHudArmor;
+    font: F8;
+    bank: 0;
+    localcoord: 1280, 720;
+    align: cond(teamSide = 1, 1, -1);
+    pos: cond(teamSide = 1, 160, 1119), 78;
+    scale: 0.65, 0.65;
+    color: 180, 220, 255, 256;
+    removetime: 1;
+    layerno: 2;
+    hidewithbars: 1;
 }
 
 # PIT 02.4D - impact feedback, without hitstop or hit-state changes.
@@ -251,6 +382,35 @@ if !alive || roundState != 2 {
 # Cross-round Super retention must be tested when Super becomes functional.
 if !isHelper && map(pit_core_version) = 1 && (roundState < 2 || !map(pit_resources_initialized)) {
     map(pit_armor_current) := max(0, const(pit_armor_start));
+    # New round: source-specific grant factors reset; start Armor is free.
+    map(pit_armor_grant_factor_01) := 1;
+    map(pit_armor_grant_factor_02) := 1;
+    map(pit_armor_grant_factor_03) := 1;
+    map(pit_armor_grant_factor_04) := 1;
+    map(pit_armor_grant_factor_05) := 1;
+    map(pit_armor_grant_factor_06) := 1;
+    map(pit_armor_grant_factor_07) := 1;
+    map(pit_armor_grant_factor_08) := 1;
+    map(pit_armor_grant_factor_09) := 1;
+    map(pit_armor_grant_factor_10) := 1;
+    map(pit_armor_grant_factor_11) := 1;
+    map(pit_armor_grant_factor_12) := 1;
+    map(pit_armor_grant_factor_13) := 1;
+    map(pit_armor_grant_factor_14) := 1;
+    map(pit_armor_grant_factor_15) := 1;
+    map(pit_armor_grant_factor_16) := 1;
+    map(pit_armor_grant_factor_17) := 1;
+    map(pit_armor_grant_factor_18) := 1;
+    map(pit_armor_grant_factor_19) := 1;
+    map(pit_armor_grant_factor_20) := 1;
+    map(pit_armor_grant_factor_21) := 1;
+    map(pit_armor_grant_factor_22) := 1;
+    map(pit_armor_grant_factor_23) := 1;
+    map(pit_armor_grant_factor_24) := 1;
+    map(pit_grant_last_source) := 0;
+    map(pit_grant_last_base) := 0;
+    map(pit_grant_last_factor) := 0;
+    map(pit_grant_last_actual) := 0;
     map(pit_stamina_current) := const(pit_stamina_max);
     # Reset Armor/Health damage telemetry before a new round, not on the KO screen.
     map(pit_damage_out_requested) := 0;
@@ -682,7 +842,13 @@ appendToClipboard{text: " | LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL
 if !isHelper && map(pit_core_version) = 1 {
     appendToClipboard{text: "\nRES HP %v/%v | ARM %v | STA %v/%v | SUP %v/%v"; params: life, lifeMax, map(pit_armor_current), map(pit_stamina_current), const(pit_stamina_max), map(pit_super_current), const(pit_super_max)}
     appendToClipboard{text: "\nDMG HP O %v/%v I %v/%v | ARM O %v/%v I %v/%v"; params: map(pit_damage_out_requested), map(pit_damage_out_actual), map(pit_damage_in_requested), map(pit_damage_in_actual), map(pit_armor_out_requested), map(pit_armor_out_actual), map(pit_armor_in_requested), map(pit_armor_in_actual)}
+    appendToClipboard{text: "\nAG SRC %v | BASE %v | FACTOR %v | GAIN %v"; params: map(pit_grant_last_source), map(pit_grant_last_base), map(pit_grant_last_factor), map(pit_grant_last_actual)}
     appendToClipboard{text: "\nATTR STR %v MGT %v BRU %v RES %v DEF %v"; params: const(pit_strength), const(pit_might), const(pit_brutality_pct), const(pit_resistance_pct), const(pit_defense)}
     appendToClipboard{text: " | SPD %v AGI %v VIT %v CON %v | BL %v RNT %v STG %v"; params: const(pit_speed), const(pit_agility), const(pit_vitality), const(pit_constitution), const(pit_bloodlust_pct), const(pit_resentment_pct), const(pit_strategy_pct)}
 }
 
+# Preliminary 1v1 Armor HUD; draw only for initialized root players in a
+# live round or KO, and hide with the native bars. Purely cosmetic.
+if !isHelper && map(pit_core_version) = 1 && map(pit_resources_initialized) && roundState >= 1 && roundState <= 3 && numEnemy = 1 && numPartner = 0 && (teamSide = 1 || teamSide = 2) {
+    call PitDrawArmorHUD();
+}

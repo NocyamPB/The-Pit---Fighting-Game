@@ -1,3 +1,135 @@
+THE PIT - DEVELOPMENT 03.3B / Diminishing Armor Grants + Armor HUD
+-------------------------------------------------------------------
+Prerequisite: 03.3A locally validated (all checks passed, designer report).
+Keep the validated 03.3A checkpoint, and separately the frozen 02.6.2
+online build. Online 02.7 is still pending. Do not patch that frozen copy.
+
+Install MAIN into game root, replace listed files. BACK UP data/fight.def
+if you have customized it since the last supplied data/chars archive.
+The supplied fight.def is 1280x720 IKEMEN1; its only change is the new
+font10 reference. The two new files are an original tiny HUD glyph and
+its font definition. No character sprites or configs are changed.
+If you have a DIFFERENT motif, preserve its fight.def and ask for layout/
+font integration instead of overwriting a customized screenpack.
+
+GRANT RULES (PROTOTYPE; factor proposed previously in Rules Reference 1.2):
+- Each logical Armor-grant source has an independent per-fighter factor.
+  First grant 100% of base, then 75%, 56.25%, 42.1875%, 31.640625%, etc.
+  Gain = floor(base * factor + 0.5); advance UNROUNDED factor *= 0.75.
+  No minimum gain; eventually a repeated source gives zero.
+- Factor and Armor pool reset at the next round. Starting Armor does not
+  count as a grant. Spending/losing Armor, being hit or waiting do not
+  reset grant factors. No passive expiration or regeneration.
+- No hard Armor cap. Grant rounding is whole-point, not pool rounding:
+  preserve already-existing fractional Armor from 03.3A absorption.
+- Shared function PitGrantArmor(sourceSlot, baseAmount) grants to its
+  calling fighter, only while alive, active round, opted in, not helper.
+  Valid integer slot IDs 1..24; invalid/nonpositive calls are ignored.
+  Slots are per character and per fighter instance, not global. Use the
+  same slot for equivalent versions of one logical ability, including
+  variants that should share diminishing returns. Different intentional
+  Armor abilities may have separate sources. Stable maps use literal keys
+  (no nightly indexed maps); 24 is a maintainable initial registry, not
+  a hard gameplay limit, and can be extended.
+- Grant calls must be tied to a single successful move/effect commitment,
+  NEVER blindly every frame. No production move calls this function yet.
+  The temporary fixture alone grants Armor on Defense/Power entry. This
+  is NOT an approved permanent effect of those basic actions.
+- Damage logic/eligibility, status timing and outcomes from 03.3A are
+  unchanged. Resistance still mitigates Health overflow only. Armor is
+  not immunity. No Stamina/Super economy or new moves.
+- Getters/debug update only the most recent accepted grant: AG SRC per-
+  source slot | BASE requested base | FACTOR (before use) | GAIN actual.
+  Zero-gain valid calls still diminish the factor; invalid calls don't.
+  AG resets next round. It is separate from damage O/I diagnostics.
+
+HUD:
+- Blue strip at lower edge of existing Health bar, on the player's side.
+  Width = min(435, 435 * Armor / max(1, LifeMax)) in supplied motif units.
+  The strip is full at Armor >= Max Health; numeric ARM value stays exact
+  above display saturation; no cap applied to actual Armor.
+- When Armor is 0 the strip disappears, but ARM 0 remains visible.
+- Native yellow Health and native Power meters are left untouched; never
+  fake Armor by modifying health, Guard, Stun, Red Life or Power.
+- Uses stable Text controller, layer 2, hidewithbars, 1-tick refresh;
+  fixed side coordinates, not facing or camera. Limited to opted-in 1v1
+  root fighters. Color/position are preliminary, not final 03.8 interface.
+  Display may update one simulation tick after the other player's hit.
+  A different resolution/motif may need coordinate tuning. Font asset
+  and syntax inspected, not rendered in live Ikemen GO here.
+
+MAIN local acceptance (human-controlled Versus, double-check both roles):
+01 Launch game; no compile/load/runtime errors; profiles still A 750 HP,
+   0 ARM, 75 STA, 0/200 SUP; B 1000 HP, 200 ARM, 50 STA, 0/150 SUP.
+02 B shows blue strip (~20% of Health-bar width) and ARM 200; A shows no
+   blue fill, ARM 0. Without Ctrl+D, both HUD labels are readable.
+03 Swap characters/player positions: Armor appears on the correct side.
+   Walk, jump, cross sides; HUD stays fixed (not tied to stage/facing).
+04 A Attack/Control/Power against B reduce blue strip by 20/10/40 points;
+   ARM number agrees with debug, HP untouched until Armor depleted.
+05 B with ARM 10 receives A Attack: ARM 0, HP -9; blue fill disappears.
+   Continue attacking: HP bar decreases normally; ARM shows 0.
+06 All damaging ordinary hits/counters, clashes, neutral A/C & D/P,
+   grapple/Unstable/knockback, Power interception and whiffs retain
+   03.3A results. Verify 16 ordered relationships, reversed roles.
+07 No permanent grants: repeated Defense/Power whiffs or successful moves
+   do NOT increase Armor. AG stays SRC 0 / BASE 0 / FACTOR 0 / GAIN 0.
+08 Debug Health/Armor O/I remains correct; Stamina and Super untouched.
+09 Round transition restores A ARM 0/B ARM 200 and resets AG/DMG; new
+   match starts correct. No ghost bars, duplicate text or flickering.
+10 HUD is legible at your actual fullscreen/window sizes, with no overlap
+   covering Health, Power, names, portraits, or timer. Try native HUD
+   hide/show if available. Report a screenshot if placement is wrong.
+   If any engine compile/load/HUD problem occurs, report exact log and
+   screenshot; visual integration must be verified locally.
+
+TEMPORARY TEST fixture: after MAIN passes, close game and extract test ZIP.
+Replaces ONLY data/pit/combat.zss; keep MAIN HUD assets in place.
+Normal profiles remain. Separate players, avoid hitting opponent during
+grant tests, wait for each action to fully finish before repeating.
+Test: each actual Defense entry grants base 100, source 1. Each actual
+Power entry grants base 400, source 2. Whiffs deliberately grant in fixture
+only, to avoid collision confounds. No extra inputs or movement changes.
+11 Fresh A, use Defense once: +100 ARM, AG SRC1 BASE100 FACTOR1 GAIN100.
+12 Repeat Defense: +75,+56,+42,+32,+24; cumulative 100,175,231,273,305,329.
+   Exactly one grant per action; never accumulate during startup/active/
+   recovery or while standing idle.
+13 After A's Defense grant(s), use Power well out of range. First Power
+   +400 ARM (source2 factor1); next +300, then +225. Alternate back to
+   Defense: it resumes its own prior factor, not source2's factor.
+14 Fresh B first Defense: ARM 200+100=300. A's Defense uses don't change
+   B's factor. Repeat with player positions reversed; mirror match also
+   has independent factors.
+15 After first A Defense, let B land ordinary Attack (30 raw): A 100->70
+   ARM, HP intact. Next A Defense +75 (A ARM 145), not +100. Wait idle;
+   no passive increase/decrease or restoration of grant factor.
+16 Fresh A, three Power whiffs: ARM 400,700,925 (exceeds 750 HP maximum).
+   No mechanical cap, display fills only up to max width, numeric ARM 925
+   and Ctrl+D reflect actual value. HP unaffected. Fourth +169 =1094.
+17 Fresh A, 20 Defense uses (or use a fresh round for this test). First 19
+   grants total 399 Armor; 20th grants 0, AG SRC1 GAIN0. 21st also 0.
+   No forced 1 point grant, no passive refreshing of source factor.
+18 During a partially depleted Armor pool, new grants are additive,
+   heal no Health and change no Stamina/Super. Damage still applies
+   correct absorption/overflow and resistance rules.
+19 New round after grants: start Armor restores, AG clears; first
+   Defense and Power grant full base again, independently. Test both.
+20 Reinstall MAIN ZIP after tests (combat.zss restored and HUD remains).
+   Defense/Power no longer grant Armor. Confirm A/B normal starts,
+   HUD still functions, no AG test values or test-only behavior remain.
+
+Static checks: 50,000 whole-point grant cases (bases 1..1000,
+50 consecutive uses) exact rational vs float32 recurrence agree.
+All 24 literal slots/reset bindings, both role cases, expected cumulative
+grant sequences, visual saturation/side geometry, original HUD glyph SFF
+header/node/PNG and archives verified. Prior 03.3A resolver and damage
+functions unchanged byte-for-byte. No Ikemen GO executable available here:
+font load, ZSS compile, presentation, actual gameplay and netplay require
+local validation. Commit only restored MAIN after test acceptance.
+Keep the earlier text below as historical milestone notes, superseded
+where it says Armor grants are not implemented.
+---------------------------------------------------------------------
+
 THE PIT - DEVELOPMENT 03.3A / Armor absorption & Health overflow
 ----------------------------------------------------------------
 Prerequisite: Development 03.2 locally validated (27/27); 03.2a rule revision.
