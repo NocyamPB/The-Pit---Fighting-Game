@@ -33,6 +33,18 @@ playSnd{value: S $bank, $sound; channel: $c}
 [Function EXFX(time)]
 palFx{time: $time; add: 32, 16, 0; sinadd: 64, 32, 5, 3}
 
+# PIT 02.4D - impact feedback, without hitstop or hit-state changes.
+[Function PitImpact(targetID, amount)]
+if $amount > 0 {
+    # Queue local palette feedback rather than redirecting PalFX itself.
+    mapSet{map: "pit_impact_flash"; value: 1; redirectID: $targetID}
+    if $amount >= 30 {
+        playSnd{value: F5, 2; channel: 5}
+    } else {
+        playSnd{value: F5, 0; channel: 5}
+    }
+}
+
 #===============================================================================
 # Walk Override
 #===============================================================================
@@ -210,54 +222,17 @@ call EndState(0);
 #===============================================================================
 # ZSS difficulty: easy
 [StateDef 200;
-type: S;                              #State-type: S-stand, C-crouch, A-air, L-liedown
-movetype: A;                          #Move-type: A-attack, I-idle, H-gethit
-physics: S;                           #Physics: S-stand, C-crouch, A-air
-juggle: 1;                            #Number of air juggle points move takes
-#Commonly-used controllers:
-velset: 0, 0;                         #Set velocity (x, y) (Def: no change)
-ctrl: 0;                              #Set ctrl (Def: no change)
-anim: 200;                            #Change animation (Def: no change)
-poweradd: 10;                         #Power to add (Def: 0)
-sprpriority: 2;]                      #Set p1's sprite layering priority to 2 (in front)
+type: S; movetype: A; physics: S;
+ctrl: 0; velset: 0, 0; anim: 200; hitdefpersist: 0; sprpriority: 2;]
 
-if animElem = 3 { 
-	#When using zss sctrls, you must have the bracket on the same line as the
-	#sctrl's name as specified below e.g. "HitDef{"
-	hitDef{
-		attr: S, NA;                  #Attribute: Standing, Normal Attack
-		damage: 23, 0;                #Damage that move inflicts, guard damage
-		animtype: Light;              #Animation type: Light, Medium, Heavy, Back (def: Light)
-		guardflag: MA;                #Flags on how move is to be guarded against
-		hitflag: MAF;                 #Flags of conditions that move can hit
-		priority: 3, Hit;             #Attack priority: 0 (least) to 7 (most), 4 default
-                                      #Hit/Miss/Dodge type (Def: Hit)
-		pausetime: 8, 8;              #Time attacker pauses, time opponent shakes
-		sparkno: 0;                   #Spark anim no (Def: set above)
-		sparkxy: -10, -76;            #X-offset for the "hit spark" rel. to p2,
-                                      #Y-offset for the spark rel. to p1
-		hitsound: 5, 0;               #Sound to play on hit
-		guardsound: 6, 0;             #Sound to play on guard
-		ground.type: High;            #Type: High, Low, Trip (def: Normal)
-		ground.slidetime: 5;          #Time that the opponent slides back
-		ground.hittime: 11;           #Time opponent is in hit state
-		ground.velocity: -4;          #Velocity at which opponent is pushed
-		airguard.velocity: -1.9, -.8; #Guard velocity in air (def: (air.xvel*1.5, air.yvel/2))
-		air.type: High;               #Type: High, Low, Trip (def: same as ground.type)
-		air.velocity: -1.4, -3;       #X-velocity at which opponent is pushed,
-                                      #Y-velocity at which opponent is pushed
-		air.hittime: 15;              #Time before opponent regains control in air
-	}
+# PIT 02.4D: animation only; shared resolver commits all basic contact.
+if time = 0 {
+    map(pit_basic_spent) := 0;
 }
-
 if time = 1 {
-	#It is worth mentioning that if you want to use the rest of the parameters
-	#a playSnd uses, you can use it just the same as below:
-	# Playsnd{value: S0, 0; channel: 1}
-	call CSnd(0, 0, 1);
+    call CSnd(0, 0, 1);
 }
 
-#Change to stand state when done
 call EndState(0);
 
 #===============================================================================
@@ -368,38 +343,16 @@ call EndState(0);
 # ZSS difficulty: easy
 [StateDef 240;
 type: S; movetype: A; physics: S;
-juggle: 5; poweradd: 30; ctrl: 0;
-velset: 0, 0; anim: 240;
-sprpriority: 2;]
+ctrl: 0; velset: 0, 0; anim: 240; hitdefpersist: 0; sprpriority: 2;]
 
+# PIT 02.4D: animation only; shared resolver commits all basic contact.
+if time = 0 {
+    map(pit_basic_spent) := 0;
+}
 if time = 2 {
-	call CSnd(0, 1, 1);
+    call CSnd(0, 1, 1);
 }
 
-if animElem = 3 {
-	hitDef{
-		attr: S, NA;
-		animtype: Medium;
-		damage: 63;
-		guardflag: MA;
-		pausetime: 12, 12;
-		sparkno: 1;
-		sparkxy: -10, -60;
-		hitsound: 5, 2;
-		guardsound: 6, 0;
-		ground.type: Low;
-		ground.slidetime: 12;
-		ground.hittime: 17;
-		ground.velocity: -6;
-		air.velocity: -2.2, -3.2;
-	}
-}
-
-if animElem = 7 {
-	posAdd{x: 12}
-}
-
-#Change to stand state when done
 call EndState(0);
 
 #===============================================================================
@@ -764,30 +717,11 @@ if animElem = 2 {
 #     to mean that he is in another player's state file).
 [StateDef 800;
 type: S; movetype: A; physics: S;
-juggle: 0; velset: 0, 0; ctrl: 0;
-anim: 800; sprpriority: 2;]
+ctrl: 0; velset: 0, 0; anim: 800; hitdefpersist: 0; sprpriority: 2;]
 
-# Notes: The '-' symbol in the hitflag field means that it only affects
-#   players who are not in a hit state. This prevents KFM from combo-ing
-#   into the throw. The priority should be set to a low number, such as
-#   1 or 2, so that the throw does not take precedence over normal attacks.
-#   The type of priority must always be set to "Miss" or "Dodge" for throws,
-#   otherwise strange behavior can result.
-if animElem = 2 {
-	hitDef{
-		attr: S, NT;          #Attributes: Standing, Normal Throw
-		hitflag: M-;          #Affect only ground people who are not being hit
-		priority: 1, Miss;    #Throw has low priority, must be miss or dodge type.
-		sparkno: -1;          #No spark
-		p1sprpriority: 1;     #Draw p1's sprite in front of p2
-							  #p2's sprite priority is set to 0 by default
-		p1facing: 1;
-		p2facing: 1;          #Force p2 to face KFM
-		p1stateno: 810;       #On success, KFM changes to state 810
-		p2stateno: 820;       #If hit, p2 changes to state 820 in KFM's ZSS
-		guard.dist: 0;        #This prevents p2 from going into a guard state if close
-		fall: 1;              #Force p2 into falling down
-	}
+# PIT 02.4D: animation only; shared resolver commits all basic contact.
+if time = 0 {
+    map(pit_basic_spent) := 0;
 }
 
 call EndState(0);
@@ -1935,36 +1869,14 @@ call EndState(0);
 
 [StateDef 1300;
 type: S; movetype: I; physics: S;
-velset: 0, 0; anim: 1300; ctrl: 0;
-sprpriority: 1;]
+ctrl: 0; velset: 0, 0; anim: 1300; hitdefpersist: 0; sprpriority: 2;]
 
-if animElemTime(3) < 0 {
-	width{value: 15, 0}
-}
-
+# PIT 02.4D: animation only; shared resolver commits all basic contact.
 if time = 0 {
-	call CSnd(0, 1, 1);
+    map(pit_basic_spent) := 0;
 }
-
-# PIT: begin native interception at the active phase.
-if time = 4 {
-	reversalDef{
-		reversal.attr: SA, AA;
-		pausetime: 0, 0;
-		sparkno: 40;
-		sparkxy: 40, 0;
-		hitsound: 6, 0;
-		p1stateno: 1310;
-		p1sprpriority: 2; #Set P1's sprite in front of P2's
-		p2sprpriority: 1;
-	}
-	hitOverride{attr: SA, AP; stateno: 1310; time: 16}
-}
-
-#Stop countering
-if time = 20 {
-	reversalDef{reversal.attr: }
-	hitOverride{attr: ; time: 0}
+if time = 0 {
+    call CSnd(0, 1, 1);
 }
 
 call EndState(0);
@@ -2590,37 +2502,46 @@ if time >= 30 {
     changeState{value: 0; ctrl: roundState = 2}
 }
 
-# THE PIT 02.4C - temporary grounded grapple for neutral Attack/Control.
-# Reuse only the first five paired throw animation elements (23f).
-# No native target, HitDef, or extra damage is issued by these states.
+# THE PIT 02.4D - grounded grapple holds through 14f recovery (23+14).
 [StateDef 9102;
 type: S; movetype: I; physics: N;
-ctrl: 0; velset: 0, 0; anim: 810; hitdefpersist: 0; sprpriority: 2;]
+ctrl: 0; velset: 0, 0; anim: 9102; hitdefpersist: 0; sprpriority: 2;]
 
 if !alive || roundState != 2 {
     changeState{value: 0; ctrl: 0}
-} else if time >= 23 || p2StateNo != 9103 || !(p2,alive) {
-    changeState{value: 9104; ctrl: 0}
+} else if p2StateNo != 9103 || !(p2,alive) {
+    changeState{value: 0; ctrl: 1}
+} else if time >= 37 {
+    # Commit release on both sides; victim has 5f additional lock.
+    selfState{value: 9106; ctrl: 0; redirectID: (p2,ID)}
+    changeState{value: 0; ctrl: 1}
 }
 playerPush{value: 0}
 
-# Held opponent uses their own matching KFM animation (Prototype mirror only).
 [StateDef 9103;
 type: S; movetype: I; physics: N;
-ctrl: 0; velset: 0, 0; anim: 820; hitdefpersist: 0; sprpriority: 1;]
+ctrl: 0; velset: 0, 0; anim: 9103; hitdefpersist: 0; sprpriority: 1;]
 
 if !alive || roundState != 2 {
     posSet{y: 0}
     changeState{value: 0; ctrl: 0}
-} else if time >= 23 || p2StateNo != 9102 || !(p2,alive) {
+} else if p2StateNo != 9102 || !(p2,alive) {
     posSet{y: 0}
-    changeState{value: 0; ctrl: 1}
+    changeState{value: 9106; ctrl: 0}
 } else {
-    # Stable build: emulate the grounded portion of targetBind without
-    # relying on a native HitDef or nightly-only BindToPlayer.
     let pitGripOffset = cond((p2,time) < 2, 28, cond((p2,time) < 20, 58, 47));
     playerPush{value: 0}
     posSet{x: (p2,pos x) + $pitGripOffset * (p2,facing); y: 0}
+}
+
+# Temporary release-specific Unstable variant; full status system is 02.5.
+[StateDef 9106;
+type: S; movetype: I; physics: S;
+ctrl: 0; velset: 0, 0; anim: 5005; hitdefpersist: 0;]
+if !alive || roundState != 2 {
+    changeState{value: 0; ctrl: 0}
+} else if time >= 5 {
+    changeState{value: 0; ctrl: 1}
 }
 
 # Normal recovery for the Control or Power side of a neutral interaction.
@@ -2660,6 +2581,15 @@ if !alive || roundState != 2 {
 # States that are always executed (use StateDef -2)
 #===============================================================================
 [StateDef -2]
+
+# No directional guard for Prototype. Defense is a dedicated action.
+if roundState = 2 && !isHelper {
+    assertSpecial{flag: nostandguard; flag2: nocrouchguard; flag3: noairguard}
+    if map(pit_impact_flash) {
+        palFx{time: 5; add: 100, 25, 25}
+        map(pit_impact_flash) := 0;
+    }
+}
 
 # THE PIT 02.3 - phase observation, not yet counter resolution.
 # Action: 0 outside tracked moves, 1 Attack, 2 Defense, 3 Control, 4 Power.
@@ -2712,7 +2642,7 @@ if stateNo = 200 {
     map(pit_phase) := 3;
 } else if stateNo = 810 || stateNo = 9102 {
     map(pit_action) := 3;
-    map(pit_phase) := 4;
+    map(pit_phase) := cond(stateNo = 9102 && time >= 23, 3, 4);
 } else if stateNo = 1310 {
     map(pit_action) := 2;
     map(pit_phase) := 4;
@@ -2732,6 +2662,7 @@ map(pit_probe_candidate) := 0;
 
 if roundState = 2 && !isHelper && numEnemy > 0 {
     # Read the opponent's current state directly, not their cached phase map.
+    let pitOwnState = stateNo;
     let pitOtherState = p2StateNo;
     let pitOtherTime = p2,time;
     let pitOtherID = p2,ID;
@@ -2757,7 +2688,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
         map(pit_probe_other_phase) := 3;
     } else if $pitOtherState = 810 || $pitOtherState = 9102 {
         map(pit_probe_other_action) := 3;
-        map(pit_probe_other_phase) := 4;
+        map(pit_probe_other_phase) := cond($pitOtherState = 9102 && $pitOtherTime >= 23, 3, 4);
     } else if $pitOtherState = 1310 {
         map(pit_probe_other_action) := 2;
         map(pit_probe_other_phase) := 4;
@@ -2816,9 +2747,9 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     # THE PIT 02.4B.1 - only the ACTIVE winner may commit a direct counter.
     # Restrict this experiment to two copies of Prototype. Do not use the
     # broad candidate alone: a losing action's outgoing contact is insufficient.
-    # Reject native interactions already registered, and paused participants.
-    if p2Name = "Prototype" && alive && (p2,alive) && hitPauseTime = 0 && (p2,hitPauseTime) = 0 && !moveContact && !(p2,moveContact) {
-        if map(pit_probe_candidate) && map(pit_probe_relation) = 1 && $pitOwnPhase = 2 {
+    # Basic HitDefs are disabled; reject paused participants.
+    if p2Name = "Prototype" && alive && (p2,alive) && hitPauseTime = 0 && (p2,hitPauseTime) = 0 {
+        if map(pit_probe_candidate) && map(pit_probe_relation) = 1 && $pitOwnPhase = 2 && !map(pit_basic_spent) && ($pitOtherTime = 0 || !(p2,map(pit_basic_spent))) {
             if $pitOut || ($pitOtherPhase = 2 && $pitRed) || ($pitOwnAction = 2 && $pitOtherPhase = 2 && $pitIn) {
                 # Baseline STR 20, fixed provisional damage, no native follow-up.
                 let pitCounterDamage = cond($pitOwnAction = 1, 20, cond($pitOwnAction = 2, 0, cond($pitOwnAction = 3, 10, 30)));
@@ -2830,25 +2761,21 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                 mapSet{map: "pit_counter_last_loser"; value: $pitOtherAction; redirectID: $pitOtherID}
                 mapAdd{map: "pit_counter_losses"; value: 1; redirectID: $pitOtherID}
 
-                # Cancel the native Defense override if either action is Defense.
-                if $pitOtherAction = 2 {
-                    reversalDef{reversal.attr: ; redirectID: $pitOtherID}
-                    hitOverride{attr: ; time: 0; redirectID: $pitOtherID}
-                }
-                if $pitOwnAction = 2 {
-                    reversalDef{reversal.attr: }
-                    hitOverride{attr: ; time: 0}
-                }
-                # Redirected SelfState keeps the opponent in their OWN state file.
-                # Both state changes discard their native HitDefs; the custom
-                # life transaction is the only intended damage from this counter.
+                # Commit once. Control wins by grappling, Power by disruption.
+                map(pit_basic_spent) := 1;
                 if $pitCounterDamage > 0 {
                     lifeAdd{value: -$pitCounterDamage; absolute: 1; kill: 1; redirectID: $pitOtherID}
+                    call PitImpact($pitOtherID, $pitCounterDamage);
                 }
-                selfState{value: 9101; ctrl: 0; redirectID: $pitOtherID}
-                changeState{value: 9100; ctrl: 0}
+                if $pitOwnAction = 3 {
+                    selfState{value: 9103; ctrl: 0; redirectID: $pitOtherID}
+                    changeState{value: 9102; ctrl: 0}
+                } else {
+                    selfState{value: cond($pitOwnAction = 4, 9105, 9101); ctrl: 0; redirectID: $pitOtherID}
+                    changeState{value: 9100; ctrl: 0}
+                }
             }
-        } else if map(pit_probe_candidate) && map(pit_probe_relation) = 4 {
+        } else if map(pit_probe_candidate) && map(pit_probe_relation) = 4 && !map(pit_basic_spent) && ($pitOtherTime = 0 || !(p2,map(pit_basic_spent))) {
             # THE PIT 02.4B.2 - same-action mutual counter.
             # Prototype tolerance: state-time difference <= 4 frames (inclusive).
             # A candidate requires active geometry and both actions still in
@@ -2866,21 +2793,11 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                 mapSet{map: "pit_clash_last_action"; value: $pitOwnAction; redirectID: $pitOtherID}
                 mapSet{map: "pit_clash_last_delta"; value: $pitClashDelta; redirectID: $pitOtherID}
 
-                # Both Defense actions may have live interception controllers.
-                if $pitOwnAction = 2 {
-                    reversalDef{reversal.attr: ; redirectID: $pitOtherID}
-                    hitOverride{attr: ; time: 0; redirectID: $pitOtherID}
-                    reversalDef{reversal.attr: }
-                    hitOverride{attr: ; time: 0}
-                }
                 # No damage, no winner recovery, no direct-counter credit.
                 selfState{value: 9101; ctrl: 0; redirectID: $pitOtherID}
                 changeState{value: 9101; ctrl: 0}
             }
         } else if map(pit_probe_candidate) && map(pit_probe_relation) = 3 && $pitOwnPhase = 2 && $pitOtherPhase = 2 {
-            # THE PIT 02.4C - neutral resolution. Require both active.
-            # Pair 1: both offensive boxes must actually reach the other hurtbox.
-            # Pair 2: Power must reach Defense; Defense need not reach Power.
             let pitNeutralPair = 0;
             if (($pitOwnAction = 1 && $pitOtherAction = 3) || ($pitOwnAction = 3 && $pitOtherAction = 1)) && $pitOut && $pitIn {
                 let pitNeutralPair = 1;
@@ -2888,50 +2805,82 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                 let pitNeutralPair = 2;
             }
             if $pitNeutralPair > 0 {
-                # Store the transaction before changing either state. Both
-                # perspectives record identical pair/count, role-specific damage.
                 map(pit_neutral_count) := map(pit_neutral_count) + 1;
                 map(pit_neutral_last_pair) := $pitNeutralPair;
                 mapAdd{map: "pit_neutral_count"; value: 1; redirectID: $pitOtherID}
                 mapSet{map: "pit_neutral_last_pair"; value: $pitNeutralPair; redirectID: $pitOtherID}
                 if $pitNeutralPair = 1 {
-                    # Attack damage 20; Control damage 10. Commit both before
-                    # state transitions, even if one application is lethal.
-                    map(pit_neutral_last_damage) := cond($pitOwnAction = 1, 10, 20);
-                    mapSet{map: "pit_neutral_last_damage"; value: cond($pitOwnAction = 1, 20, 10); redirectID: $pitOtherID}
+                    # Earlier Attack contact may have already paid its damage.
+                    let pitAttackPaid = cond($pitOwnAction = 1, map(pit_basic_spent), (p2,map(pit_basic_spent)));
+                    map(pit_neutral_last_damage) := cond($pitOwnAction = 1, 10, cond($pitAttackPaid, 0, 20));
+                    mapSet{map: "pit_neutral_last_damage"; value: cond($pitOwnAction = 1, cond($pitAttackPaid, 0, 20), 10); redirectID: $pitOtherID}
                     if $pitOwnAction = 1 {
-                        lifeAdd{value: -20; absolute: 1; kill: 1; redirectID: $pitOtherID}
+                        if !$pitAttackPaid {
+                            lifeAdd{value: -20; absolute: 1; kill: 1; redirectID: $pitOtherID}
+                            call PitImpact($pitOtherID, 20);
+                        }
                         lifeAdd{value: -10; absolute: 1; kill: 1}
+                        call PitImpact(ID, 10);
                         selfState{value: 9102; ctrl: 0; redirectID: $pitOtherID}
                         changeState{value: 9103; ctrl: 0}
                     } else {
-                        lifeAdd{value: -20; absolute: 1; kill: 1}
+                        if !$pitAttackPaid {
+                            lifeAdd{value: -20; absolute: 1; kill: 1}
+                            call PitImpact(ID, 20);
+                        }
                         lifeAdd{value: -10; absolute: 1; kill: 1; redirectID: $pitOtherID}
+                        call PitImpact($pitOtherID, 10);
                         selfState{value: 9103; ctrl: 0; redirectID: $pitOtherID}
                         changeState{value: 9102; ctrl: 0}
                     }
                 } else {
-                    # Power's damage is blocked entirely. Cancel Defense's
-                    # native reversal, then commit provisional disruption.
                     map(pit_neutral_last_damage) := 0;
                     mapSet{map: "pit_neutral_last_damage"; value: 0; redirectID: $pitOtherID}
+                    call SysSnd(6, 0, 5);
                     if $pitOwnAction = 2 {
-                        reversalDef{reversal.attr: }
-                        hitOverride{attr: ; time: 0}
                         selfState{value: 9104; ctrl: 0; redirectID: $pitOtherID}
                         changeState{value: 9105; ctrl: 0}
                     } else {
-                        reversalDef{reversal.attr: ; redirectID: $pitOtherID}
-                        hitOverride{attr: ; time: 0; redirectID: $pitOtherID}
                         selfState{value: 9105; ctrl: 0; redirectID: $pitOtherID}
                         changeState{value: 9104; ctrl: 0}
                     }
                 }
             }
         }
+
+        # Ordinary contacts: only if no wheel branch changed either state.
+        # Defer a losing contact if the active winner can commit a direct counter.
+        # Damage-only Attack never changes the target state or velocity.
+        if stateNo = $pitOwnState && p2StateNo = $pitOtherState && $pitOwnPhase = 2 && !map(pit_basic_spent) && $pitOut && $pitOwnAction != 2 && (p2,alive) {
+            let pitWaitWinner = map(pit_probe_candidate) && map(pit_probe_relation) = 2 && $pitOtherPhase = 2 && ($pitOtherTime = 0 || !(p2,map(pit_basic_spent))) && ($pitIn || $pitRed || ($pitOtherAction = 2 && $pitOut));
+            # A close grapple requires a standing or crouching grounded target.
+            # No grabbing airborne, downed, or already held/releasing fighters.
+            let pitGroundTarget = (p2,stateType) = S || (p2,stateType) = C;
+            let pitCanGrip = $pitGroundTarget && $pitOtherState != 9102 && $pitOtherState != 9103 && $pitOtherState != 9106;
+            if !$pitWaitWinner && ($pitOwnAction != 3 || $pitCanGrip) && (p2,stateType) != L && $pitOtherState != 9102 && $pitOtherState != 9103 {
+                let pitBasicDamage = cond($pitOwnAction = 1, 20, cond($pitOwnAction = 3, 10, 30));
+                map(pit_basic_spent) := 1;
+                map(pit_basic_hits) := map(pit_basic_hits) + 1;
+                map(pit_basic_last_damage) := $pitBasicDamage;
+                lifeAdd{value: -$pitBasicDamage; absolute: 1; kill: 1; redirectID: $pitOtherID}
+                call PitImpact($pitOtherID, $pitBasicDamage);
+                if $pitOwnAction = 3 {
+                    selfState{value: 9103; ctrl: 0; redirectID: $pitOtherID}
+                    changeState{value: 9102; ctrl: 0}
+                } else if $pitOwnAction = 4 && $pitGroundTarget && (p2,alive) {
+                    # Guaranteed TEST disruption, pending Might/Defense rolls.
+                    selfState{value: 9105; ctrl: 0; redirectID: $pitOtherID}
+                }
+            }
+        }
     }
+
 } else {
     # Reset the probe between rounds (not on an ordinary state change).
+    map(pit_impact_flash) := 0;
+    map(pit_basic_spent) := 0;
+    map(pit_basic_hits) := 0;
+    map(pit_basic_last_damage) := 0;
     map(pit_probe_prev) := 0;
     map(pit_probe_last_own) := 0;
     map(pit_probe_last_other) := 0;
@@ -2957,7 +2906,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
 }
 
 # Compact debug display: %v accepts both integers and float32 maps.
-displayToClipboard{text: "PIT %v/%v t=%v | OPP %v/%v t=%v | W=%v G=%v C=%v N=%v | NEU %v/%v/%v"; params: map(pit_action), map(pit_phase), time, map(pit_probe_other_action), map(pit_probe_other_phase), map(pit_probe_other_time), map(pit_probe_relation), map(pit_probe_geometry), map(pit_probe_candidate), map(pit_probe_count), map(pit_neutral_count), map(pit_neutral_last_pair), map(pit_neutral_last_damage)}
+displayToClipboard{text: "PIT %v/%v t=%v | OPP %v/%v t=%v | W=%v G=%v C=%v N=%v | NEU %v/%v/%v | H %v/%v"; params: map(pit_action), map(pit_phase), time, map(pit_probe_other_action), map(pit_probe_other_phase), map(pit_probe_other_time), map(pit_probe_relation), map(pit_probe_geometry), map(pit_probe_candidate), map(pit_probe_count), map(pit_neutral_count), map(pit_neutral_last_pair), map(pit_neutral_last_damage), map(pit_basic_hits), map(pit_basic_last_damage)}
 appendToClipboard{text: "LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL %v/%v/%v D=%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_relation), map(pit_probe_last_geometry), map(pit_counter_wins), map(pit_counter_losses), map(pit_counter_last_winner), map(pit_counter_last_loser), map(pit_clash_count), map(pit_clash_last_action), map(pit_clash_last_delta), map(pit_clash_last_candidate_delta)}
 
 
