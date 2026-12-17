@@ -1,3 +1,111 @@
+THE PIT - DEVELOPMENT 03.2 / Health, Strength and Resistance
+--------------------------------------------------------------
+Prerequisite: 03.1b Balanced/Heavy profiles locally validated 11/11.
+03.1a previously validated 26/26. Online 02.7 still pending.
+Main archive: replaces shared combat.zss and README; includes unchanged
+Balanced/Heavy kfm.const files so restoring after the test fixture is easy.
+Keep a committed copy of 03.1b before installing. Do not use 03.1 test fixtures.
+
+Approved rules:
+- A/D/C/P damage multipliers 100/0/50/200 percent.
+- Effective Resistance clamped to 0..75%. Stored base value unchanged.
+- Damage rounded once after mitigation (half up); minimum 1 for valid
+  damaging actions; Defense, blocked attacks and clashes remain zero.
+- Defensive clamp on malformed negative Strength: treated as zero before
+  the minimum damage rule. Fractional/performance extremes are not tested.
+- Native Life/LifeMax remains authoritative. Absolute LifeAdd avoids native
+  mitigation again. No Armor absorption, Brutality, Super or status scaling.
+- Actual Health lost is read from before/after the LifeAdd, rather than
+  counting overkill. SUP-03 remains deferred (Health-only Resentment).
+- Neutral A/C precomputes both directions with the correct STR and RES,
+  before any LifeAdd. No extra Attack payment if Attack landed earlier.
+- All wheel predicates, hitboxes, state changes, timers, costs and feedback
+  remain unchanged; lethal state/KO behavior still requires local tests.
+
+Ctrl+D new telemetry: DMG O requested/actual I requested/actual
+O is most recent outgoing damaging transaction; I most recent incoming.
+Example on A: O 17/17 I 15/15 after an unpaid A(Attack)/B(Control) trade.
+On B: O 15/15 I 17/17. These values persist until next damage of that
+direction or next round. Blocks/clashes/Defense do not overwrite them.
+Existing H and NEU remain associated with ordinary/neutral resolved amounts;
+they are not actual loss. Use HP and DMG to confirm.
+DMG should be retained through KO until next round; Ctrl+D select both
+fighters. No resource or status mechanics are advanced by this patch.
+
+Expected on ordinary and accepted direct counter damage:
+             A->A A->B B->A B->B
+ Attack       20   17   30   26
+ Defense       0    0    0    0
+ Control      10    9   15   13
+ Power        40   34   60   51
+Examples: A Attack vs B Control trade -> A loses 15, B loses 17;
+B Attack vs A Control trade -> A loses 30, B loses 9.
+Match ups with both active and both contact directions are required to
+resolve NEU. An earlier Attack may deal damage before Control begins,
+then grappling later must not cause another Attack deduction.
+
+MAIN local acceptance:
+01 Launch local human Versus. Both profiles correct, no parse/runtime errors.
+02 A->A ordinary A/C/P deduct 20/10/40 once.
+03 A->B ordinary A/C/P deduct 17/9/34 once (8.5 rounds up).
+04 B->A ordinary A/C/P deduct 30/15/60 once.
+05 B->B ordinary A/C/P deduct 26/13/51 once (25.5 rounds up).
+06 Repeat unlike pair tests with player roles swapped; values identical.
+07 Attack counters Power: winner's Attack damage matches the matrix.
+08 Control counters Defense: winner's Control damage matches the matrix.
+09 Power counters Control in Pre-Active (CP=5) and Active (CP=2):
+   winner's Power damage matches the matrix, once only, both directions.
+10 Defense counters Attack, no Health damage; counter remains functional.
+11 Four same-action clashes still deal no Health damage and apply same lock.
+12 A Attack vs B Control active trade: A loses 15, B loses 17; verify both roles.
+13 B Attack vs A Control active trade: A loses 30, B loses 9; verify both roles.
+14 Attack already paid before Control neutral contact: no duplicate Attack;
+   Control still deals correct damage; check HP changes, H and NEU.
+15 Defense vs Power neutral blocks all damage, still causes disruption.
+16 Ordinary hits/whiffs do not double charge or deal damage outside contact.
+17 Grapples, Unstable, Power knockback and phase durations unchanged.
+18 Normal nonlethal DMG O/I planned and actual agree on both fighters.
+19 Armor, STA and SUP unchanged during combat; full HP/STA/start Armor
+   at round start; new match Super empty; DMG cleared before next round.
+20 1v1 all 16 wheel relationships remain valid; no stuck controls.
+   Damage feedback still uses the calculated damage threshold, so a
+   heavier hit can legitimately select a different impact sound.
+
+EDGE TEST fixture archive (temporary; install only after MAIN testing):
+Contains only two kfm.const replacements; no shared code changes.
+A HP 5, STR 1, RES -25; B HP 1, STR 30, RES 100.
+All other stats unchanged. These out-of-range values are deliberate,
+not normal character creation or permanent balancing values.
+Use 100% Life, local Versus, not training (native auto-recovery).
+21 A Attack vs idle B: requested 1 (0.25 rounds to 0 then min 1);
+   B loses 1, KO. A Control vs idle B: requested 1 (0.125 -> min 1).
+22 B vs B mirror ordinary Attack/Control/Power: requested 8/4/15
+   (30/15/60 * 25% at cap); actual 1 each due low Health.
+23 B vs A ordinary A/C/P: requested 30/15/60 (negative RES clamps to 0);
+   actual 5 when A is at full 5 HP; compare O/I on both fighters.
+24 Lethal direct counter and lethal Power interception: correct requested/
+   actual loss and KO; no native extra hit or stuck grapple/win screen.
+25 Lethal simultaneous A Attack vs B Control: both begin alive, active
+   and overlapping; A loses 5 of requested 15; B loses 1 of requested 1.
+   Both damage transactions must apply; verify both Health values zero.
+   Control starts earlier than Attack to align active hitboxes. If Attack
+   hits before simultaneous overlap, repeat; that earlier KO is not a trade.
+   Repeat with player positions swapped. Record native draw/winner result
+   separately; simultaneous KO match policy is still open.
+26 New round starts with correct HP and resets damage telemetry.
+27 Restore MAIN archive; A/B profiles as normal, edge values disappear.
+   Do NOT commit the edge fixture.
+
+Static verification: exact rational and float32 calculation comparison
+over 151,604 cases (4 action types, STR 0..250, RES -25..125), profile
+matrix and edge cases checked. Source comparison shows all six previous
+commit sites now call the centralized Health function. Static model does
+not prove ZSS runtime behavior, live KO ordering or online synchronization.
+
+Historical 03.1b / 03.1a / 03.1 notes follow. The 03.2 instructions above
+supersede earlier fixed-damage values and temporary fixture directions.
+
+
 THE PIT - DEVELOPMENT 03.1b / Balanced and Heavy test profiles
 ------------------------------------------------------------
 03.1a (previous setup) locally validated 26/26 on the designer's machine.
