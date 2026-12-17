@@ -45,6 +45,18 @@ if $amount > 0 {
     }
 }
 
+# PIT 02.5 - persistent Unstable deadline, independent of animation/state Time.
+# In current 1v1 prototype targetID is always self or P2. Reapply uses MAX,
+# not addition: a shorter effect cannot erase a longer remaining restriction.
+[Function PitUnstable(targetID, frames)]
+if $frames > 0 {
+    if $targetID = ID {
+        map(pit_unstable_until) := max(map(pit_unstable_until), gameTime + $frames);
+    } else {
+        mapSet{map: "pit_unstable_until"; value: max((p2,map(pit_unstable_until)), gameTime + $frames); redirectID: $targetID}
+    }
+}
+
 #===============================================================================
 # Walk Override
 #===============================================================================
@@ -2497,7 +2509,7 @@ ctrl: 0; velset: 0, 0; anim: 9101; hitdefpersist: 0;]
 
 if !alive || roundState != 2 {
     changeState{value: 0; ctrl: 0}
-} else if time >= cond(map(pit_disrupt_frames) > 0, map(pit_disrupt_frames), 48) {
+} else if gameTime >= map(pit_unstable_until) {
     changeState{value: 0; ctrl: 1}
 }
 
@@ -2516,6 +2528,7 @@ if !alive || roundState != 2 {
     mapSet{map: "pit_release_tick"; value: gameTime; redirectID: (p2,ID)}
     mapSet{map: "pit_release_elapsed"; value: -1; redirectID: (p2,ID)}
     mapAdd{map: "pit_release_count"; value: 1; redirectID: (p2,ID)}
+    call PitUnstable((p2,ID), cond((p2,map(pit_release_frames)) > 0, (p2,map(pit_release_frames)), 12));
     selfState{value: 9106; ctrl: 0; redirectID: (p2,ID)}
     changeState{value: 0; ctrl: 1}
 }
@@ -2533,6 +2546,7 @@ if !alive || roundState != 2 {
     map(pit_release_tick) := gameTime;
     map(pit_release_elapsed) := -1;
     map(pit_release_count) := map(pit_release_count) + 1;
+    call PitUnstable(ID, cond(map(pit_release_frames) > 0, map(pit_release_frames), 12));
     changeState{value: 9106; ctrl: 0}
 } else {
     let pitGripOffset = cond((p2,time) < 2, 28, cond((p2,time) < 20, 58, 47));
@@ -2546,9 +2560,11 @@ type: S; movetype: I; physics: S;
 ctrl: 0; velset: 0, 0; anim: 5005; hitdefpersist: 0;]
 if !alive || roundState != 2 {
     changeState{value: 0; ctrl: 0}
-} else if gameTime - map(pit_release_tick) >= cond(map(pit_release_frames) > 0, map(pit_release_frames), 12) {
-    map(pit_release_elapsed) := gameTime - map(pit_release_tick);
+} else if gameTime >= map(pit_unstable_until) {
     changeState{value: 0; ctrl: 1}
+} else if gameTime - map(pit_release_tick) >= cond(map(pit_release_frames) > 0, map(pit_release_frames), 12) {
+    # Release-specific protection is over; any longer Unstable still applies.
+    changeState{value: 9101; ctrl: 0}
 } else {
     ctrlSet{value: 0}
 }
@@ -2582,7 +2598,7 @@ if time >= 12 {
 if !alive || roundState != 2 {
     velSet{x: 0}
     changeState{value: 0; ctrl: 0}
-} else if time >= cond(map(pit_disrupt_frames) > 0, map(pit_disrupt_frames), 30) {
+} else if gameTime >= map(pit_unstable_until) {
     changeState{value: 0; ctrl: 1}
 }
 
@@ -2597,6 +2613,22 @@ if roundState = 2 && !isHelper {
     if map(pit_impact_flash) {
         palFx{time: 5; add: 100, 25, 25}
         map(pit_impact_flash) := 0;
+    }
+}
+
+# PIT 02.5 - persistent status enforcement BEFORE action classification.
+# Keep special paired states intact. If an unrelated grounded state replaces
+# the lock animation, restore the restriction without restarting its timer.
+# Air/down states retain their native physics; suppress control while locked.
+if roundState = 2 && !isHelper && alive {
+    if map(pit_release_count) > 0 && map(pit_release_elapsed) < 0 && gameTime - map(pit_release_tick) >= map(pit_release_frames) {
+        map(pit_release_elapsed) := gameTime - map(pit_release_tick);
+    }
+    if gameTime < map(pit_unstable_until) {
+        ctrlSet{value: 0}
+        if (stateType = S || stateType = C) && pos y >= 0 && stateNo != 9101 && stateNo != 9102 && stateNo != 9103 && stateNo != 9105 && stateNo != 9106 {
+            changeState{value: 9101; ctrl: 0}
+        }
     }
 }
 
@@ -2784,7 +2816,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                     selfState{value: 9103; ctrl: 0; redirectID: $pitOtherID}
                     changeState{value: 9102; ctrl: 0}
                 } else {
-                    mapSet{map: "pit_disrupt_frames"; value: 48; redirectID: $pitOtherID}
+                    call PitUnstable($pitOtherID, 48);
                     selfState{value: cond($pitOwnAction = 4, 9105, 9101); ctrl: 0; redirectID: $pitOtherID}
                     changeState{value: 9100; ctrl: 0}
                 }
@@ -2809,8 +2841,8 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
 
                 # No damage, no winner recovery, no direct-counter credit.
                 # Clashes have their own shorter interruption duration.
-                map(pit_disrupt_frames) := 30;
-                mapSet{map: "pit_disrupt_frames"; value: 30; redirectID: $pitOtherID}
+                call PitUnstable(ID, 30);
+                call PitUnstable($pitOtherID, 30);
                 selfState{value: 9101; ctrl: 0; redirectID: $pitOtherID}
                 changeState{value: 9101; ctrl: 0}
             }
@@ -2860,10 +2892,10 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                     call SysSnd(6, 0, 5);
                     if $pitOwnAction = 2 {
                         selfState{value: 9104; ctrl: 0; redirectID: $pitOtherID}
-                        map(pit_disrupt_frames) := 30;
+                        call PitUnstable(ID, 30);
                         changeState{value: 9105; ctrl: 0}
                     } else {
-                        mapSet{map: "pit_disrupt_frames"; value: 30; redirectID: $pitOtherID}
+                        call PitUnstable($pitOtherID, 30);
                         selfState{value: 9105; ctrl: 0; redirectID: $pitOtherID}
                         changeState{value: 9104; ctrl: 0}
                     }
@@ -2876,10 +2908,12 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
         # Damage-only Attack never changes the target state or velocity.
         if stateNo = $pitOwnState && p2StateNo = $pitOtherState && $pitOwnPhase = 2 && !map(pit_basic_spent) && $pitOut && $pitOwnAction != 2 && (p2,alive) {
             let pitWaitWinner = map(pit_probe_candidate) && map(pit_probe_relation) = 2 && $pitOtherPhase = 2 && ($pitOtherTime = 0 || !(p2,map(pit_basic_spent))) && ($pitIn || $pitRed || ($pitOtherAction = 2 && $pitOut));
-            # A close grapple requires a standing or crouching grounded target.
-            # No grabbing airborne, downed, or already held/releasing fighters.
-            let pitGroundTarget = (p2,stateType = S) || (p2,stateType = C);
-            let pitCanGrip = $pitGroundTarget && $pitOtherState != 9102 && $pitOtherState != 9103 && $pitOtherState != 9106;
+            # Counter- and Power-Unstable opponents remain valid grapple targets.
+            # Only actual grapple/held states and the brief release-specific
+            # protection prohibit another grapple; not Unstable in general.
+            let pitGroundTarget = ((p2,stateType = S) || (p2,stateType = C)) && (p2,pos y) >= 0;
+            let pitReleaseProtected = (p2,map(pit_release_count)) > 0 && gameTime < (p2,map(pit_release_tick)) + (p2,map(pit_release_frames));
+            let pitCanGrip = $pitGroundTarget && $pitOtherState != 9102 && $pitOtherState != 9103 && !$pitReleaseProtected;
             if !$pitWaitWinner && ($pitOwnAction != 3 || $pitCanGrip) && (p2,stateType != L) && $pitOtherState != 9102 && $pitOtherState != 9103 {
                 let pitBasicDamage = cond($pitOwnAction = 1, 20, cond($pitOwnAction = 3, 10, 40));
                 map(pit_basic_spent) := 1;
@@ -2894,7 +2928,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                     changeState{value: 9102; ctrl: 0}
                 } else if $pitOwnAction = 4 && $pitGroundTarget && (p2,alive) {
                     # Guaranteed TEST disruption, pending Might/Defense rolls.
-                    mapSet{map: "pit_disrupt_frames"; value: 30; redirectID: $pitOtherID}
+                    call PitUnstable($pitOtherID, 30);
                     selfState{value: 9105; ctrl: 0; redirectID: $pitOtherID}
                 }
             }
@@ -2908,7 +2942,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     map(pit_release_tick) := 0;
     map(pit_release_elapsed) := -1;
     map(pit_release_count) := 0;
-    map(pit_disrupt_frames) := 0;
+    map(pit_unstable_until) := 0;
     map(pit_impact_flash) := 0;
     map(pit_basic_spent) := 0;
     map(pit_basic_hits) := 0;
@@ -2938,15 +2972,9 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
 }
 
 # Compact debug display: %v accepts both integers and float32 maps.
-# U = nominal remaining lock; R = victim release count / target / elapsed.
-let pitLockLeft = 0;
-if stateNo = 9101 {
-    let pitLockLeft = max(0, cond(map(pit_disrupt_frames) > 0, map(pit_disrupt_frames), 48) - time);
-} else if stateNo = 9105 {
-    let pitLockLeft = max(0, cond(map(pit_disrupt_frames) > 0, map(pit_disrupt_frames), 30) - time);
-} else if stateNo = 9106 {
-    let pitLockLeft = max(0, cond(map(pit_release_frames) > 0, map(pit_release_frames), 12) - (gameTime - map(pit_release_tick)));
-}
+# U = persistent Unstable frames remaining, independent of state.
+# R = victim release count / target / elapsed (separate from the hold).
+let pitLockLeft = max(0, map(pit_unstable_until) - gameTime);
 displayToClipboard{text: "PIT %v/%v t=%v | OPP %v/%v t=%v | W=%v G=%v C=%v N=%v | NEU %v/%v/%v | H %v/%v | U=%v R=%v/%v/%v"; params: map(pit_action), map(pit_phase), time, map(pit_probe_other_action), map(pit_probe_other_phase), map(pit_probe_other_time), map(pit_probe_relation), map(pit_probe_geometry), map(pit_probe_candidate), map(pit_probe_count), map(pit_neutral_count), map(pit_neutral_last_pair), map(pit_neutral_last_damage), map(pit_basic_hits), map(pit_basic_last_damage), $pitLockLeft, map(pit_release_count), map(pit_release_frames), map(pit_release_elapsed)}
 appendToClipboard{text: "LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL %v/%v/%v D=%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_relation), map(pit_probe_last_geometry), map(pit_counter_wins), map(pit_counter_losses), map(pit_counter_last_winner), map(pit_counter_last_loser), map(pit_clash_count), map(pit_clash_last_action), map(pit_clash_last_delta), map(pit_clash_last_candidate_delta)}
 
