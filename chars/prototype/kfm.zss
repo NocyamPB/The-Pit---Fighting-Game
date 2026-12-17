@@ -2489,20 +2489,19 @@ if !alive {
 }
 call EndState(0);
 
-# THE PIT 02.4B.1 - temporary counter lock (not the full status system).
+# THE PIT 02.4D.3 - direct counter 48f / clash 30f at baseline.
 # A standing hit-recovery pose, no native hit reaction or invulnerability.
 [StateDef 9101;
 type: S; movetype: I; physics: S;
-ctrl: 0; velset: 0, 0; anim: 5005; hitdefpersist: 0;]
+ctrl: 0; velset: 0, 0; anim: 9101; hitdefpersist: 0;]
 
-if !alive {
+if !alive || roundState != 2 {
     changeState{value: 0; ctrl: 0}
-}
-if time >= 30 {
-    changeState{value: 0; ctrl: roundState = 2}
+} else if time >= cond(map(pit_disrupt_frames) > 0, map(pit_disrupt_frames), 48) {
+    changeState{value: 0; ctrl: 1}
 }
 
-# THE PIT 02.4D - grounded grapple holds through 14f recovery (23+14).
+# THE PIT 02.4D.3 - ordinary hold 37f (23+14), counter hold 32f (18+14).
 [StateDef 9102;
 type: S; movetype: I; physics: N;
 ctrl: 0; velset: 0, 0; anim: 9102; hitdefpersist: 0; sprpriority: 2;]
@@ -2511,8 +2510,12 @@ if !alive || roundState != 2 {
     changeState{value: 0; ctrl: 0}
 } else if p2StateNo != 9103 || !(p2,alive) {
     changeState{value: 0; ctrl: 1}
-} else if time >= 37 {
-    # Commit release on both sides; victim has 5f additional lock.
+} else if time >= cond(map(pit_grapple_hold_frames) > 0, map(pit_grapple_hold_frames), 37) {
+    # Stamp the release before switching either fighter. The target's lock
+    # was configured at grapple contact (12f ordinary / 16f direct counter).
+    mapSet{map: "pit_release_tick"; value: gameTime; redirectID: (p2,ID)}
+    mapSet{map: "pit_release_elapsed"; value: -1; redirectID: (p2,ID)}
+    mapAdd{map: "pit_release_count"; value: 1; redirectID: (p2,ID)}
     selfState{value: 9106; ctrl: 0; redirectID: (p2,ID)}
     changeState{value: 0; ctrl: 1}
 }
@@ -2527,6 +2530,9 @@ if !alive || roundState != 2 {
     changeState{value: 0; ctrl: 0}
 } else if p2StateNo != 9102 || !(p2,alive) {
     posSet{y: 0}
+    map(pit_release_tick) := gameTime;
+    map(pit_release_elapsed) := -1;
+    map(pit_release_count) := map(pit_release_count) + 1;
     changeState{value: 9106; ctrl: 0}
 } else {
     let pitGripOffset = cond((p2,time) < 2, 28, cond((p2,time) < 20, 58, 47));
@@ -2534,14 +2540,17 @@ if !alive || roundState != 2 {
     posSet{x: (p2,pos x) + $pitGripOffset * (p2,facing); y: 0}
 }
 
-# Temporary release-specific Unstable variant; full status system is 02.5.
+# THE PIT 02.4D.2 - release lock; diagnostics record elapsed simulation ticks.
 [StateDef 9106;
 type: S; movetype: I; physics: S;
 ctrl: 0; velset: 0, 0; anim: 5005; hitdefpersist: 0;]
 if !alive || roundState != 2 {
     changeState{value: 0; ctrl: 0}
-} else if time >= 5 {
+} else if gameTime - map(pit_release_tick) >= cond(map(pit_release_frames) > 0, map(pit_release_frames), 12) {
+    map(pit_release_elapsed) := gameTime - map(pit_release_tick);
     changeState{value: 0; ctrl: 1}
+} else {
+    ctrlSet{value: 0}
 }
 
 # Normal recovery for the Control or Power side of a neutral interaction.
@@ -2562,10 +2571,10 @@ if !alive || roundState != 2 {
 call EndState(0);
 
 # Defense successfully prevents Power damage but receives test disruption.
-# Prototype ONLY: 12f backwards movement at speed 3, 30f action lock.
+# Prototype ONLY: 12f backwards movement at speed 3; 30f ordinary / 48f direct counter lock.
 [StateDef 9105;
 type: S; movetype: I; physics: N;
-ctrl: 0; velset: -3, 0; anim: 5005; hitdefpersist: 0;]
+ctrl: 0; velset: -3, 0; anim: 9101; hitdefpersist: 0;]
 
 if time >= 12 {
     velSet{x: 0}
@@ -2573,7 +2582,7 @@ if time >= 12 {
 if !alive || roundState != 2 {
     velSet{x: 0}
     changeState{value: 0; ctrl: 0}
-} else if time >= 30 {
+} else if time >= cond(map(pit_disrupt_frames) > 0, map(pit_disrupt_frames), 30) {
     changeState{value: 0; ctrl: 1}
 }
 
@@ -2642,7 +2651,7 @@ if stateNo = 200 {
     map(pit_phase) := 3;
 } else if stateNo = 810 || stateNo = 9102 {
     map(pit_action) := 3;
-    map(pit_phase) := cond(stateNo = 9102 && time >= 23, 3, 4);
+    map(pit_phase) := cond(stateNo = 9102 && time >= cond(map(pit_grapple_hold_frames) > 0, map(pit_grapple_hold_frames), 37) - 14, 3, 4);
 } else if stateNo = 1310 {
     map(pit_action) := 2;
     map(pit_phase) := 4;
@@ -2688,7 +2697,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
         map(pit_probe_other_phase) := 3;
     } else if $pitOtherState = 810 || $pitOtherState = 9102 {
         map(pit_probe_other_action) := 3;
-        map(pit_probe_other_phase) := cond($pitOtherState = 9102 && $pitOtherTime >= 23, 3, 4);
+        map(pit_probe_other_phase) := cond($pitOtherState = 9102 && $pitOtherTime >= cond((p2,map(pit_grapple_hold_frames)) > 0, (p2,map(pit_grapple_hold_frames)), 37) - 14, 3, 4);
     } else if $pitOtherState = 1310 {
         map(pit_probe_other_action) := 2;
         map(pit_probe_other_phase) := 4;
@@ -2752,7 +2761,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
         if map(pit_probe_candidate) && map(pit_probe_relation) = 1 && $pitOwnPhase = 2 && !map(pit_basic_spent) && ($pitOtherTime = 0 || !(p2,map(pit_basic_spent))) {
             if $pitOut || ($pitOtherPhase = 2 && $pitRed) || ($pitOwnAction = 2 && $pitOtherPhase = 2 && $pitIn) {
                 # Baseline STR 20, fixed provisional damage, no native follow-up.
-                let pitCounterDamage = cond($pitOwnAction = 1, 20, cond($pitOwnAction = 2, 0, cond($pitOwnAction = 3, 10, 30)));
+                let pitCounterDamage = cond($pitOwnAction = 1, 20, cond($pitOwnAction = 2, 0, cond($pitOwnAction = 3, 10, 40)));
                 map(pit_counter_winner_action) := $pitOwnAction;
                 map(pit_counter_wins) := map(pit_counter_wins) + 1;
                 map(pit_counter_last_winner) := $pitOwnAction;
@@ -2768,9 +2777,14 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                     call PitImpact($pitOtherID, $pitCounterDamage);
                 }
                 if $pitOwnAction = 3 {
+                    # Counter grapple: 32f hold + 16f release = nominal 48f restraint.
+                    # Preserve 14f held recovery and an advantage over ordinary grapple.
+                    map(pit_grapple_hold_frames) := 32;
+                    mapSet{map: "pit_release_frames"; value: 16; redirectID: $pitOtherID}
                     selfState{value: 9103; ctrl: 0; redirectID: $pitOtherID}
                     changeState{value: 9102; ctrl: 0}
                 } else {
+                    mapSet{map: "pit_disrupt_frames"; value: 48; redirectID: $pitOtherID}
                     selfState{value: cond($pitOwnAction = 4, 9105, 9101); ctrl: 0; redirectID: $pitOtherID}
                     changeState{value: 9100; ctrl: 0}
                 }
@@ -2794,6 +2808,9 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                 mapSet{map: "pit_clash_last_delta"; value: $pitClashDelta; redirectID: $pitOtherID}
 
                 # No damage, no winner recovery, no direct-counter credit.
+                # Clashes have their own shorter interruption duration.
+                map(pit_disrupt_frames) := 30;
+                mapSet{map: "pit_disrupt_frames"; value: 30; redirectID: $pitOtherID}
                 selfState{value: 9101; ctrl: 0; redirectID: $pitOtherID}
                 changeState{value: 9101; ctrl: 0}
             }
@@ -2821,6 +2838,8 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                         }
                         lifeAdd{value: -10; absolute: 1; kill: 1}
                         call PitImpact(ID, 10);
+                        map(pit_release_frames) := 12;
+                        mapSet{map: "pit_grapple_hold_frames"; value: 37; redirectID: $pitOtherID}
                         selfState{value: 9102; ctrl: 0; redirectID: $pitOtherID}
                         changeState{value: 9103; ctrl: 0}
                     } else {
@@ -2830,6 +2849,8 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                         }
                         lifeAdd{value: -10; absolute: 1; kill: 1; redirectID: $pitOtherID}
                         call PitImpact($pitOtherID, 10);
+                        mapSet{map: "pit_release_frames"; value: 12; redirectID: $pitOtherID}
+                        map(pit_grapple_hold_frames) := 37;
                         selfState{value: 9103; ctrl: 0; redirectID: $pitOtherID}
                         changeState{value: 9102; ctrl: 0}
                     }
@@ -2839,8 +2860,10 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                     call SysSnd(6, 0, 5);
                     if $pitOwnAction = 2 {
                         selfState{value: 9104; ctrl: 0; redirectID: $pitOtherID}
+                        map(pit_disrupt_frames) := 30;
                         changeState{value: 9105; ctrl: 0}
                     } else {
+                        mapSet{map: "pit_disrupt_frames"; value: 30; redirectID: $pitOtherID}
                         selfState{value: 9105; ctrl: 0; redirectID: $pitOtherID}
                         changeState{value: 9104; ctrl: 0}
                     }
@@ -2858,17 +2881,20 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
             let pitGroundTarget = (p2,stateType = S) || (p2,stateType = C);
             let pitCanGrip = $pitGroundTarget && $pitOtherState != 9102 && $pitOtherState != 9103 && $pitOtherState != 9106;
             if !$pitWaitWinner && ($pitOwnAction != 3 || $pitCanGrip) && (p2,stateType != L) && $pitOtherState != 9102 && $pitOtherState != 9103 {
-                let pitBasicDamage = cond($pitOwnAction = 1, 20, cond($pitOwnAction = 3, 10, 30));
+                let pitBasicDamage = cond($pitOwnAction = 1, 20, cond($pitOwnAction = 3, 10, 40));
                 map(pit_basic_spent) := 1;
                 map(pit_basic_hits) := map(pit_basic_hits) + 1;
                 map(pit_basic_last_damage) := $pitBasicDamage;
                 lifeAdd{value: -$pitBasicDamage; absolute: 1; kill: 1; redirectID: $pitOtherID}
                 call PitImpact($pitOtherID, $pitBasicDamage);
                 if $pitOwnAction = 3 {
+                    mapSet{map: "pit_release_frames"; value: 12; redirectID: $pitOtherID}
+                    map(pit_grapple_hold_frames) := 37;
                     selfState{value: 9103; ctrl: 0; redirectID: $pitOtherID}
                     changeState{value: 9102; ctrl: 0}
                 } else if $pitOwnAction = 4 && $pitGroundTarget && (p2,alive) {
                     # Guaranteed TEST disruption, pending Might/Defense rolls.
+                    mapSet{map: "pit_disrupt_frames"; value: 30; redirectID: $pitOtherID}
                     selfState{value: 9105; ctrl: 0; redirectID: $pitOtherID}
                 }
             }
@@ -2877,6 +2903,12 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
 
 } else {
     # Reset the probe between rounds (not on an ordinary state change).
+    map(pit_grapple_hold_frames) := 0;
+    map(pit_release_frames) := 0;
+    map(pit_release_tick) := 0;
+    map(pit_release_elapsed) := -1;
+    map(pit_release_count) := 0;
+    map(pit_disrupt_frames) := 0;
     map(pit_impact_flash) := 0;
     map(pit_basic_spent) := 0;
     map(pit_basic_hits) := 0;
@@ -2906,7 +2938,16 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
 }
 
 # Compact debug display: %v accepts both integers and float32 maps.
-displayToClipboard{text: "PIT %v/%v t=%v | OPP %v/%v t=%v | W=%v G=%v C=%v N=%v | NEU %v/%v/%v | H %v/%v"; params: map(pit_action), map(pit_phase), time, map(pit_probe_other_action), map(pit_probe_other_phase), map(pit_probe_other_time), map(pit_probe_relation), map(pit_probe_geometry), map(pit_probe_candidate), map(pit_probe_count), map(pit_neutral_count), map(pit_neutral_last_pair), map(pit_neutral_last_damage), map(pit_basic_hits), map(pit_basic_last_damage)}
+# U = nominal remaining lock; R = victim release count / target / elapsed.
+let pitLockLeft = 0;
+if stateNo = 9101 {
+    let pitLockLeft = max(0, cond(map(pit_disrupt_frames) > 0, map(pit_disrupt_frames), 48) - time);
+} else if stateNo = 9105 {
+    let pitLockLeft = max(0, cond(map(pit_disrupt_frames) > 0, map(pit_disrupt_frames), 30) - time);
+} else if stateNo = 9106 {
+    let pitLockLeft = max(0, cond(map(pit_release_frames) > 0, map(pit_release_frames), 12) - (gameTime - map(pit_release_tick)));
+}
+displayToClipboard{text: "PIT %v/%v t=%v | OPP %v/%v t=%v | W=%v G=%v C=%v N=%v | NEU %v/%v/%v | H %v/%v | U=%v R=%v/%v/%v"; params: map(pit_action), map(pit_phase), time, map(pit_probe_other_action), map(pit_probe_other_phase), map(pit_probe_other_time), map(pit_probe_relation), map(pit_probe_geometry), map(pit_probe_candidate), map(pit_probe_count), map(pit_neutral_count), map(pit_neutral_last_pair), map(pit_neutral_last_damage), map(pit_basic_hits), map(pit_basic_last_damage), $pitLockLeft, map(pit_release_count), map(pit_release_frames), map(pit_release_elapsed)}
 appendToClipboard{text: "LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL %v/%v/%v D=%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_relation), map(pit_probe_last_geometry), map(pit_counter_wins), map(pit_counter_losses), map(pit_counter_last_winner), map(pit_counter_last_loser), map(pit_clash_count), map(pit_clash_last_action), map(pit_clash_last_delta), map(pit_clash_last_candidate_delta)}
 
 
