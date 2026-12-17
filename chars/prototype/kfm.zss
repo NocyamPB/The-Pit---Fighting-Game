@@ -2855,9 +2855,9 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
             let pitWaitWinner = map(pit_probe_candidate) && map(pit_probe_relation) = 2 && $pitOtherPhase = 2 && ($pitOtherTime = 0 || !(p2,map(pit_basic_spent))) && ($pitIn || $pitRed || ($pitOtherAction = 2 && $pitOut));
             # A close grapple requires a standing or crouching grounded target.
             # No grabbing airborne, downed, or already held/releasing fighters.
-            let pitGroundTarget = (p2,stateType) = S || (p2,stateType) = C;
+            let pitGroundTarget = (p2,stateType = S) || (p2,stateType = C);
             let pitCanGrip = $pitGroundTarget && $pitOtherState != 9102 && $pitOtherState != 9103 && $pitOtherState != 9106;
-            if !$pitWaitWinner && ($pitOwnAction != 3 || $pitCanGrip) && (p2,stateType) != L && $pitOtherState != 9102 && $pitOtherState != 9103 {
+            if !$pitWaitWinner && ($pitOwnAction != 3 || $pitCanGrip) && (p2,stateType != L) && $pitOtherState != 9102 && $pitOtherState != 9103 {
                 let pitBasicDamage = cond($pitOwnAction = 1, 20, cond($pitOwnAction = 3, 10, 30));
                 map(pit_basic_spent) := 1;
                 map(pit_basic_hits) := map(pit_basic_hits) + 1;
