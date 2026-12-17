@@ -1,3 +1,46 @@
+THE PIT - DEVELOPMENT 03.2a / DESIGN DOCUMENTATION ONLY
+--------------------------------------------------------
+03.2 validated locally by designer: 27/27; 03.1a 26/26;
+03.1b 11/11. 02.7 online remains pending. Do not alter frozen 02.6.2.
+This update changes documentation ONLY; combat.zss and constants remain
+byte-identical to the validated MAIN 03.2 package.
+ 
+CONFIRMED DMG-03 (17 Dec 2026, Rules Reference v1.2 / Handover r4):
+Resistance mitigates Health-bound damage, NEVER damage dealt to Armor.
+For future 03.3A, compute source-specific raw offensive damage and apply
+eligible non-Resistance incoming modifiers (e.g. Fortified/Frenzy when
+implemented), then split damage between Armor and Health. Armor absorbs
+eligible damage at its pre-Resistance value. Explicit Armor bypass effects
+route damage directly to Health. Apply effective Resistance (0..75%) to
+the Health-bound remainder only. Full absorption causes zero Health loss,
+not a minimum 1 HP leak. Positive Health-bound damage retains half-up
+rounding and minimum 1 (03.2 policy). Zero-damage actions remain zero.
+
+Whole-point basic damage test examples, Balanced Attack (20 raw) vs Heavy
+(15% RES):
+  Armor before 200: Armor loss 20; Health loss 0.
+  Armor before  10: Armor loss 10; Health loss 9 (10 * .85 = 8.5).
+  Armor before   0: Armor loss  0; Health loss 17.
+For 03.3A these are expected results, NOT current gameplay. In 03.2 Armor
+is a configured, inert starting pool and all three cases lose 17 Health.
+When implementing, compute actual Armor and Health loss independently;
+exclude overkill. Preserve existing two-direction neutral trade accounting,
+counter/clash predicates, grapple mechanics and all 03.2 regression tests.
+SUP-03 remains unchanged: half Bloodlust on actual Armor loss, Resentment
+only on actual Health loss, no Strategy for passive Armor absorption.
+Burning remains provisional. Fractional Armor damage/grant rounding and
+grant diminishing details are separate design/implementation decisions.
+03.2 minimum damage also covers malformed/nonpositive Strength; decide
+its Armor-stage equivalent in 03.3A without changing normal 03.2 behavior.
+
+03.3A acceptance: full absorption, exact depletion, overflow, no Armor,
+reversed player roles, differing Resistance with identical Armor loss,
+Resistance cap/minimum on Health only, blocked/clash zero pool loss,
+all direct counters and neutral trades, lethal/overkill, round reset.
+03.3B: grant diminishing by source, reset per round; no hard maximum.
+No gameplay changes from this documentation patch. Historical notes
+below describe earlier milestones and are superseded where conflicting.
+
 THE PIT - DEVELOPMENT 03.2 / Health, Strength and Resistance
 --------------------------------------------------------------
 Prerequisite: 03.1b Balanced/Heavy profiles locally validated 11/11.
