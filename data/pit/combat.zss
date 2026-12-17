@@ -81,7 +81,7 @@ if !alive || roundState != 2 {
     changeState{value: 0; ctrl: 1}
 } else if time >= cond(map(pit_grapple_hold_frames) > 0, map(pit_grapple_hold_frames), 37) {
     # Stamp the release before switching either fighter. The target's lock
-    # was configured at grapple contact (12f ordinary / 16f direct counter).
+    # was configured at grapple contact (12f ordinary / 24f direct counter).
     mapSet{map: "pit_release_tick"; value: gameTime; redirectID: (p2,ID)}
     mapSet{map: "pit_release_elapsed"; value: -1; redirectID: (p2,ID)}
     mapAdd{map: "pit_release_count"; value: 1; redirectID: (p2,ID)}
@@ -368,10 +368,10 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                     call PitImpact($pitOtherID, $pitCounterDamage);
                 }
                 if $pitOwnAction = 3 {
-                    # Counter grapple: 32f hold + 16f release = nominal 48f restraint.
+                    # Counter grapple: 32f hold + 24f release = nominal 56f restraint.
                     # Preserve 14f held recovery and an advantage over ordinary grapple.
                     map(pit_grapple_hold_frames) := 32;
-                    mapSet{map: "pit_release_frames"; value: 16; redirectID: $pitOtherID}
+                    mapSet{map: "pit_release_frames"; value: 24; redirectID: $pitOtherID}
                     selfState{value: 9103; ctrl: 0; redirectID: $pitOtherID}
                     changeState{value: 9102; ctrl: 0}
                 } else {
