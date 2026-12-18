@@ -174,19 +174,7 @@ call EndState(0);
 # Stand Light Punch
 #===============================================================================
 # ZSS difficulty: easy
-[StateDef 200;
-type: S; movetype: A; physics: S;
-ctrl: 0; velset: 0, 0; anim: 200; hitdefpersist: 0; sprpriority: 2;]
-
-# PIT 02.4D: animation only; shared resolver commits all basic contact.
-if time = 0 {
-    map(pit_basic_spent) := 0;
-}
-if time = 1 {
-    call CSnd(0, 0, 1);
-}
-
-call EndState(0);
+# PIT 03.4C: State 200 now lives in data/pit/combat.zss.
 
 #===============================================================================
 # Standing strong punch
@@ -294,19 +282,7 @@ call EndState(0);
 # Standing strong kick
 #===============================================================================
 # ZSS difficulty: easy
-[StateDef 240;
-type: S; movetype: A; physics: S;
-ctrl: 0; velset: 0, 0; anim: 240; hitdefpersist: 0; sprpriority: 2;]
-
-# PIT 02.4D: animation only; shared resolver commits all basic contact.
-if time = 0 {
-    map(pit_basic_spent) := 0;
-}
-if time = 2 {
-    call CSnd(0, 1, 1);
-}
-
-call EndState(0);
+# PIT 03.4C: State 240 now lives in data/pit/combat.zss.
 
 #===============================================================================
 # Crouching light punch
@@ -668,16 +644,7 @@ if animElem = 2 {
 #     and remain here until the end of the throw (look at his debug
 #     information when he is being thrown; the text changes to yellow
 #     to mean that he is in another player's state file).
-[StateDef 800;
-type: S; movetype: A; physics: S;
-ctrl: 0; velset: 0, 0; anim: 800; hitdefpersist: 0; sprpriority: 2;]
-
-# PIT 02.4D: animation only; shared resolver commits all basic contact.
-if time = 0 {
-    map(pit_basic_spent) := 0;
-}
-
-call EndState(0);
+# PIT 03.4C: State 800 now lives in data/pit/combat.zss.
 
 #===============================================================================
 # Kung Fu Throw - Throwing the opponent
@@ -1820,19 +1787,7 @@ call EndState(0);
 #        attacks not caught by the reversalDef are handled by the hitOverride.
 #        The movetype is Idle because this is not an attack.
 
-[StateDef 1300;
-type: S; movetype: I; physics: S;
-ctrl: 0; velset: 0, 0; anim: 1300; hitdefpersist: 0; sprpriority: 2;]
-
-# PIT 02.4D: animation only; shared resolver commits all basic contact.
-if time = 0 {
-    map(pit_basic_spent) := 0;
-}
-if time = 0 {
-    call CSnd(0, 1, 1);
-}
-
-call EndState(0);
+# PIT 03.4C: State 1300 now lives in data/pit/combat.zss.
 
 #===============================================================================
 # Kung Fu Blocking High (blocked)

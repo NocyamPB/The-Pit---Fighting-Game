@@ -1,3 +1,209 @@
+THE PIT - DEVELOPMENT 03.4C / Agility + asymmetric airborne Speed
+----------------------------------------------------------------
+Prerequisite: 03.4B main locally validated (designer reported all speed
+behavior works). Preserve the 03.4B checkpoint and separate 02.6.2 build
+for pending independent online 02.7. This is a new validation gate.
+
+Installation: close Ikemen GO. Extract MAIN into game root. Replace
+data/pit/combat.zss, data/pit/README.txt, and both prototypes' kfm.const,
+kfm.zss and kfm.air. Keep all 03.3B HUD assets/fight.def installed.
+MAIN attributes unchanged. Do not use TEST before main validation.
+
+APPROVED DESIGN CHANGE - ATTR-01 / ATTR-02 airborne exception:
+  ground movement/crouch, Agility, Vitality, Constitution default:
+      rate = 1 + .125 * (rating - 5)
+  voluntary airborne movement including jump start/land and native
+  air jump/back-hop:
+      rate = 1 + .05 * (Speed-5) if Speed <5
+      rate = 1 + .125 * (Speed-5) otherwise
+  Floor .25 remains defensive, not a creation restriction.
+  Universal standard jump height unchanged; horizontal traversal uses
+  the airborne rate too. No new inputs. Ground Speed and crouch remain
+  unchanged. A lower-speed fighter's longer evasion is reduced.
+  Speed    1    2     3     4     5     6      7    8      9    10
+  Air %   80   85    90    95   100  112.5   125 137.5  150 162.5
+  Ground  50 62.5    75  87.5  100  112.5   125 137.5  150 162.5
+  Standard normal jump targets:
+          Balanced SPD5     Heavy SPD2
+  Air rate    1.0              .85
+  Flight       40               48 approx
+  Startup       3                4
+  Landing       3                4
+  Peak         84.4             84.4 (local coordinates)
+  Ground rate 1.0              .625
+  Heavy native back-hop target ~22f, height 18.36 if accessible.
+
+AGILITY - prototype implementation decisions (to validate):
+- Same ATTR-01 default rate; base 5, +/-12.5% per rating point.
+  Scale startup, active (incl Defense duration), recovery, sound cues
+  and Power's separate two startup stages. Shorter startup/recovery
+  advantage faster fighters; slower fighters have longer active windows
+  (possibly beneficial, especially Defense). Balance later.
+- Round cumulative AIR element boundaries half up, enforce >=1 tick
+  per original element. Phase durations are differences of cumulative
+  boundaries, not separately rounded. Preserve nonempty pre-active and
+  active window. Handles fractional future ratings as timing math only;
+  no Dazed/Frenzy implementation now.
+- One shared timing/phase/pose function used on self and the opponent's
+  directly read state/time/Agility. Never use cached opponent phase.
+  Four basic states 200,1300,800,240 migrated to shared combat.zss; other
+  local states preserved. Basic native HitDefs remain disabled.
+- Agility 5 uses original native animations. For other rates, append 22
+  single indefinite held-pose AIR aliases (9211..9247, ID = 9200 +
+  10*actionIndex + elementIndex). Each duplicates only the original
+  source sprite reference and exact Clsn1/2 geometry; no new art. The
+  source AIR bytes are preserved. Shared pose is selected in positive
+  state and synchronized for BOTH opted-in fighters immediately before
+  ClsnOverlap. Held pose cannot independently advance out of phase;
+  total/recovery state exits use the same timing schedule. Ctrl+D
+  animation ID differs from state ID; Ctrl+C checks actual red/blue
+  boxes. Normal animations 200,1300,800,240 remain present.
+  Future different-character AIR timing/geometry must be authored as
+  matching move metadata/poses; this is the current prototype contract,
+  not a final arbitrary-character move authoring system.
+- Early successful counter recovery (9100) and neutral Power recovery
+  (9104) use the acting fighter's own normal scaled recovery only.
+  Successful grapple special pair states 9102/9103 retain their fixed
+  37/32f ordinary/counter hold and 14f last held-recovery segment. Victim
+  release 12/24f, persistent Unstable 48/30f, knockback 12f and clash
+  tolerance 4 actual ticks unchanged. No Agility scaling of victim
+  durations or pair locks. These are deliberate scope decisions pending
+  later balance/status work. Constitution not active yet.
+- All previous damage calculations, Armor (including diminishing grants),
+  normal resolution rules, phase eligibility, Pre-Active intercept,
+  costless resources and release/lock mechanics untouched. A different
+  result caused by shifted contact timing/geometry is intended; a wrong
+  result given equivalent legal phases/contact is a regression.
+
+Expected normal WHIFF phases (simulation ticks, not wall clock; Power
+has early startup + pre-active):
+  ACTION        BALANCED AGI5                       HEAVY AGI3
+                startup/pre/active/recovery/total   same
+  Attack         6 / - /  4 / 10 / 20               8 / - /  5 / 14 / 27
+  Defense        4 / - / 16 /  8 / 28               5 / - / 22 / 10 / 37
+  Control       10 / - /  4 / 14 / 28              13 / - /  6 / 18 / 37
+  Power          8 / 8 /  6 / 20 / 42              11 /10 /  8 / 27 / 56
+  Rate 1.0 vs 0.75. Early successful recovery lasts REC above, not full
+  action time. Grapple follow-through is the special fixed exception.
+
+Expected phase boundaries (start at Time=0; right end exclusive):
+  Balanced: A startup [0,6), active [6,10), recovery [10,20)
+  D [0,4),[4,20),[20,28); C [0,10),[10,14),[14,28)
+  P [0,8),[8,16) pre, [16,22) active,[22,42) recovery
+  Heavy: A [0,8),[8,13),[13,27); D [0,5),[5,27),[27,37);
+  C [0,13),[13,19),[19,37)
+  P [0,11),[11,21) pre, [21,29) active,[29,56) recovery
+
+New debug:
+  AIR RATE shows asymmetric rate; K, T, MAXH, RISE, Y, LAND as 03.4B.
+  AGI RATE | ACT (1 A,2 D,3 C,4 P) PH (1 startup,5 pre-active,
+     2 active,3 recovery,4 special follow-through) | T state time
+     E scheduled source AIR element | TOTAL normal duration | REC
+     normal recovery duration | ANIM actual current pose/animation ID.
+  TOTAL/REC are calculated predictions, NOT independent measured times;
+  verify actual StateNo/Time and Ctrl+D / Ctrl+C boxes. The AGI line can
+  show previous phase for one state-change tick after a resolver commit.
+  On paired grapple, TOTAL/REC still describe normal action, not hold.
+  Record screenshots of real state times, boxes and phase if mismatch.
+
+MAIN LOCAL ACCEPTANCE (human-controlled Versus, 100% Life):
+A - AIRBORNE ADJUSTMENT
+01 Game launches cleanly; profiles, starting resources unchanged.
+02 A SPD5 MOV1 AIR1 normal jump MAXH ~84.4, T~40, LAND1.
+03 B SPD2 MOV.625 AIR.85 normal jump same apex, T~48, LAND1.
+   A/B mirrored and crossed sides. Ground walks/crouch still 03.4A.
+04 Directional jumps, native airjump/hop if accessible, landing and
+   auto-turn work. No more than 1 unit apex difference or 1-2 tick
+   observed timing discrepancy. No new jump escape from Unstable or
+   airborne ground grapple.
+
+B - ACTION TIMING AND GEOMETRY
+05 Balanced AGI5 and original 200/1300/800/240 actions exactly match
+   baseline times and boxes in stationary whiffs. Heavy AGI3 .75
+   uses longer whiff timings, starts and returns to idle normally.
+06 For both fighters: all four basic actions follow corresponding
+   startup, Pre-Active (Power only), active and recovery ranges above.
+   Use Ctrl+D T PH E and Ctrl+C. Red collision boxes exist ONLY
+   in active (Power two active poses) and Defense active.
+   Power Pre-Active retains only blue hitboxes. No one-tick phase
+   mismatch at entry/exit. Each represented element lasts >=1 tick.
+07 Rapid repeat whiffs and movement after action, both roles, no
+   lost/stuck state, accidental damage or new sound repetition.
+08 Mixed A/B same phase timing independent of player assignment;
+   when timing/collision identical, same outcomes. Inspect actual
+   observed state times rather than just TOTAL/REC planned values.
+
+C - COMBAT REGRESSION (time inputs to match legal phases AND geometry)
+09 A>C counter relationships: Attack vs Power, Defense vs Attack,
+   Control vs Defense, Power vs Control. Validate Active winner and
+   victim Startup/Active; no counter against recovery. Both roles
+   including A/A, B/B and mixed A/B where practical.
+10 Same-action clashes for all four, same rating and mixed rating:
+   actual state-time difference <=4 and valid geometry while
+   startup/active, no damage, both Unstable 30f. Differing speeds
+   can create valid ordinary hit instead if no clash candidate.
+11 Power vs active Control in Power stage 5 or 2 intercepts once.
+   Control can still grapple Power in early startup or recovery.
+   Attack can still counter Pre-Active Power. No premature red
+   box or remote interception; both player positions.
+12 Active Attack vs active Control mutual contact: both damage paths
+   then grapple, earlier-paid Attack never charges again. Defense
+   vs Power while both active prevents damage but permits disruption.
+   Test equal and mixed ratings; timing inputs may need adjustment.
+13 Early successful Attack/Defense/Power counter recovery: starts
+   first recovery pose, ends at REC (Balanced 10/8/20, Heavy
+   14/10/27). Neutral Power recovery same rule. No repeated damage.
+14 Ordinary/counter grapple: fixed 37/32f hold, victim 12/24f release,
+   offsets and hold pose intact, both characters unstuck. Unstable
+   30/48 and knockback 12f unchanged. No extra restrictions.
+15 All 16 ordered combat interactions in both player positions with
+   equivalent contact conditions. Verify no duplicate/unintended damage,
+   Armor absorption/overflow, Resistance, ordinary whiffs, resource
+   restoration, HUD, no grant hooks, reset debug on new round.
+
+D - TEMPORARY EXTREMES
+After MAIN passes: close game, extract TEST ZIP. Only both kfm.const
+files replaced. Balanced SPD1 AGI1 (ground.5,air.8,agi.5);
+Heavy SPD10 AGI10 (ground1.625,air1.625,agi1.625). All other stats same.
+  A GI1 normal phase startup/active/recovery/total
+    Attack 12/8/20/40; Defense 8/32/16/56; Control 20/8/28/56;
+    Power 16+16/12/40/84.
+  B GI10: Attack 4/2/6/12; Defense 2/10/5/17; Control 6/3/8/17;
+    Power 5+5/4/12/26.
+  SPD1 air.8 flight~50, SPD10 air1.625 flight~24, same apex.
+16 Correct rates and fixtures, both player roles. Record actual normal
+   whiff timing and measured jump height/timing.
+17 Inspect compressed AIR active pose durations and slow holding via
+   Ctrl+C/D. No phase mismatch, red in active only, no stuck states;
+   Pre-Active and Active separate, never zero-length.
+18 Repeat counters, clash, neutral, earlier-paid Attack, Power
+   interception, damage/grapple/status and recovery tests (same rating
+   mirrors and mixed where phase/contact permits). All 16 pairs viable;
+   confirm no action or pair lock can be skipped when very fast.
+19 Close game, restore MAIN. Verify SPD5/2, AGI5/3, correct MOV/AIR/AGI
+   diagnostics and normal combat, resources and HUD. No fixture remains.
+
+Static verification: exact 03.4B production source verified, original
+AIR bytes/box geometry preserved, alias mapping and cumulative timing
+model tested for 1..10 + fractional and safety ratings. Existing damage,
+Armor, ground locomotion, status, pair grapples and all resolver commit
+branches are unchanged. Runtime compile and render, state update order,
+redirected ChangeAnim/collision sync and actual online behavior cannot
+be tested here. Send exact error log, T/PH/E/ANIM and Ctrl+C screenshot
+if failure; do not advance. No status or turn restrictions added.
+Record approved airborne exception in formal Rules/Handover at 03.4
+checkpoint; this README is the current authoritative implementation note.
+
+Git after main, fixture and restoration pass:
+git add data/pit/combat.zss data/pit/README.txt chars/prototype/kfm.zss chars/prototype_b/kfm.zss chars/prototype/kfm.air chars/prototype_b/kfm.air
+git commit -m "feat: scale basic action timing and soften slow airborne speed"
+git tag dev-03.4c
+Next gate: 03.4D turning.
+ 
+PREVIOUS README (historical 03.4B and earlier; do not reinstall old
+patches or fixtures over current MAIN).
+----------------------------------------------------------------
+
 THE PIT - DEVELOPMENT 03.4B / Fixed-apex airborne Speed
 ------------------------------------------------------
 Prerequisite: locally validated 03.4A MAIN (all tests passed, designer).
