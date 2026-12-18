@@ -1,4 +1,4 @@
-# THE PIT - 03.4A ground Speed / Armor HUD alignment (contract version 1)
+# THE PIT - 03.4B fixed-apex airborne Speed (contract version 1)
 # Opt in via [Map] pit_core_version = 1 and [Files] st5 = data/pit/combat.zss.
 # Currently for human-controlled 1v1 characters sharing the Prototype state,
 # timing, animation and local-coordinate contract. NOT a complete move API.
@@ -14,6 +14,57 @@ let ret = max(0.25, 1.0 + 0.125 * ($rating - 5));
 
 [Function PitScaledFrames(baseFrames, rate, minimum) ret]
 let ret = max($minimum, floor($baseFrames / max(0.25, $rate) + 0.5));
+
+# PIT 03.4B: voluntary airborne motion only. Native physics A and its
+# landing/collision checks remain enabled. For base upward velocity v < 0,
+# g > 0, the native sampled apex is reached at ceil(-v/g) updates.
+# Shared reference vertical profiles ensure the primary jump apex is
+# independent of a fighter's individual native constants. Current 1v1
+# characters share the same local-coordinate contract.
+# Quantize the scaled ascent to at least one tick, then choose a velocity
+# and gravity pair with exactly that discrete apex (position-before-gravity
+# model). At rate 1, retain native values, not a re-fitted trajectory.
+[Function PitAirBaseY(kind) ret]
+let ret = cond($kind = 1, -8.4, cond($kind = 2, -8.1, -3.8));
+
+[Function PitAirNativeAscent(baseY) ret]
+let ret = max(1, ceil(-$baseY / 0.44));
+
+[Function PitAirScaledAscent(baseY, rate) ret]
+let pitN = call PitAirNativeAscent($baseY);
+let ret = call PitScaledFrames($pitN, $rate, 1);
+
+[Function PitAirGravity(baseY, rate) ret]
+let pitG = 0.44;
+let ret = $pitG;
+if $rate != 1 {
+    let pitBaseN = call PitAirNativeAscent($baseY);
+    let pitHeight = max(0.001, -$baseY * $pitBaseN - $pitG * $pitBaseN * ($pitBaseN - 1) / 2.0);
+    let pitN = call PitAirScaledAscent($baseY, $rate);
+    let ret = 2.0 * $pitHeight / ($pitN * $pitN);
+}
+
+[Function PitAirLaunchY(baseY, rate) ret]
+let ret = $baseY;
+if $rate != 1 {
+    let pitN = call PitAirScaledAscent($baseY, $rate);
+    let pitG = call PitAirGravity($baseY, $rate);
+    let ret = -$pitG * ($pitN - 0.5);
+}
+
+# Observational fields only. T is the last observed state time + 1;
+# MAXH is measured height above ground, not a configured target.
+# K 1 = normal jump, 2 = air jump, 3 = backward hop.
+[Function PitObserveAir(kind)]
+if time = 0 {
+    map(pit_air_kind) := $kind;
+    map(pit_air_y0) := pos y;
+    map(pit_air_peak) := 0;
+    map(pit_air_ticks) := 0;
+    map(pit_air_landed) := 0;
+}
+map(pit_air_peak) := max(map(pit_air_peak), -pos y);
+map(pit_air_ticks) := time + 1;
 
 # PIT 03.3A: plan raw damage -> Armor -> Resistance on Health overflow.
 # Amounts in hundredths of a point until the Health rounding step.
@@ -338,6 +389,157 @@ if $pitRate = 1 {
     }
 }
 
+# PIT 03.4B: shared native jump start, air jump, flight and landing,
+# plus native backward hop. Keep physics A, control flow, commands,
+# hitboxes, and native airborne animation cadence.
+[StateDef 40; type: S; physics: S; anim: 40; ctrl: 0; sprpriority: 1; facep2: 1;]
+
+if time = 0 {
+	sysVar(1) := 0;
+}
+if command = "holdback" {
+	sysVar(1) := -1;
+} else if command = "holdfwd" {
+	sysVar(1) := 1;
+}
+let pitRate = call PitAttributeRate(const(pit_speed));
+let pitStart = call PitScaledFrames(3, $pitRate, 1);
+if ($pitRate = 1 && animTime = 0) || ($pitRate != 1 && time >= $pitStart) {
+	if sysVar(1) = 0 {
+		let x = const(velocity.jump.neu.x);
+	} else if sysVar(1) = 1 {
+		if prevStateNo = 100 {
+			let x = const(velocity.runjump.fwd.x);
+		} else {
+			let x = const(velocity.jump.fwd.x);
+		}
+	} else {
+		let x = const(velocity.jump.back.x);
+	}
+	let pitBaseY = call PitAirBaseY(1);
+    let pitLaunch = call PitAirLaunchY($pitBaseY, $pitRate);
+    velSet{x: $x * $pitRate; y: $pitLaunch}
+	changeState{value: 50; ctrl: 1}
+} else if $pitRate != 1 {
+    # AIR 40 has a single 3-tick anticipation element.
+    changeAnim{value: 40; elem: 1}
+}
+
+[StateDef 45; type: A; physics: N; ctrl: 0; velset: 0, 0;]
+
+changeAnim{value: ifElse(selfAnimExist(44), 44, 41)}
+if time = 0 {
+	sysVar(1) := 0;
+}
+if command = "holdback" {
+	sysVar(1) := -1;
+} else if command = "holdfwd" {
+	sysVar(1) := 1;
+}
+let pitRate = call PitAttributeRate(const(pit_speed));
+let pitStart = call PitScaledFrames(2, $pitRate, 1);
+if time >= $pitStart {
+	if sysVar(1) = 0 {
+		let x = const(velocity.airjump.neu.x);
+	} else if sysVar(1) = 1 {
+		let x = const(velocity.airjump.fwd.x);
+	} else {
+		let x = const(velocity.airjump.back.x);
+	}
+	let pitBaseY = call PitAirBaseY(2);
+    let pitLaunch = call PitAirLaunchY($pitBaseY, $pitRate);
+    velSet{x: $x * $pitRate; y: $pitLaunch}
+	changeState{value: 50; ctrl: 1}
+}
+
+[StateDef 50; type: A; physics: A;]
+
+if time = 0 {
+	sysVar(1) := 0;
+	changeAnim{value: cond(vel x = 0, 41, ifElse(vel x > 0, 42, 43))}
+}
+if prevStateNo = 40 || prevStateNo = 45 {
+    let pitRate = call PitAttributeRate(const(pit_speed));
+    let pitBaseY = call PitAirBaseY(cond(prevStateNo = 45, 2, 1));
+    if time > 0 && ($pitRate != 1 || const(movement.yaccel) != 0.44) {
+        let pitGravity = call PitAirGravity($pitBaseY, $pitRate);
+        velAdd{y: $pitGravity - const(movement.yaccel)}
+    }
+    call PitObserveAir(cond(prevStateNo = 45, 2, 1));
+}
+persistent(0) if vel y > const240p(-2) && selfAnimExist(anim + 3) && anim = [41, 43] {
+	changeAnim{value: anim + 3}
+}
+
+[StateDef 52; type: S; physics: S; ctrl: 0; anim: 47;]
+
+let pitRate = 1.0;
+if prevStateNo = 50 || prevStateNo = 105 {
+    let pitRate = call PitAttributeRate(const(pit_speed));
+}
+let pitLand = call PitScaledFrames(3, $pitRate, 1);
+if time = 0 {
+    if prevStateNo = 50 || prevStateNo = 105 {
+        map(pit_air_landed) := 1;
+    }
+	velSet{y: 0}
+	posSet{y: 0}
+} else if time = 3 && $pitRate = 1 {
+	ctrlSet{value: 1}
+}
+if abs(vel x) < const(movement.stand.friction.threshold) {
+	velSet{x: 0}
+}
+if ($pitRate = 1 && animTime = 0) || ($pitRate != 1 && time >= $pitLand) {
+    changeState{value: 0; ctrl: 1}
+} else if $pitRate != 1 {
+    changeAnim{value: 47; elem: 1}
+}
+
+[StateDef 105; type: A; physics: A; ctrl: 0; anim: 105; sprpriority: 1;]
+
+let pitRate = call PitAttributeRate(const(pit_speed));
+let pitUnlock = call PitScaledFrames(2, $pitRate, 1);
+if time = 0 {
+    let pitBaseY = call PitAirBaseY(3);
+    let pitLaunch = call PitAirLaunchY($pitBaseY, $pitRate);
+    velSet{x: const(velocity.run.back.x) * $pitRate; y: $pitLaunch}
+} else {
+    if $pitRate != 1 || const(movement.yaccel) != 0.44 {
+        let pitBaseY = call PitAirBaseY(3);
+        let pitGravity = call PitAirGravity($pitBaseY, $pitRate);
+        velAdd{y: $pitGravity - const(movement.yaccel)}
+    }
+    if time = $pitUnlock {
+        ctrlSet{value: 1}
+    }
+}
+call PitObserveAir(3);
+if vel y > 0 && pos y >= 0 {
+	changeState{value: 106}
+}
+
+[StateDef 106; type: S; physics: S; ctrl: 0; anim: 47;]
+
+if abs(vel x) < const(movement.stand.friction.threshold) {
+	velSet{x: 0}
+}
+let pitRate = call PitAttributeRate(const(pit_speed));
+let pitLand = call PitScaledFrames(7, $pitRate, 1);
+let pitDustBase = call PitScaledFrames(2, $pitRate, 1);
+let pitDust = min($pitLand - 1, $pitDustBase);
+if time = 0 {
+    if prevStateNo = 105 {
+        map(pit_air_landed) := 1;
+    }
+	velSet{y: 0}
+	posSet{y: 0}
+} else if time = $pitDust && $pitDust > 0 {
+	makeDust{pos: 0, 0; spacing: 1}
+} else if time >= $pitLand {
+	changeState{value: 0; ctrl: 1}
+}
+
 # THE PIT 02.4B.1 - resolved counter recovery.
 # Finish the winner's normal recovery without issuing a second native hit.
 [StateDef 9100;
@@ -521,6 +723,15 @@ if !isHelper && map(pit_core_version) = 1 && (roundState < 2 || !map(pit_resourc
         map(pit_super_current) := 0;
     }
     map(pit_resources_initialized) := 1;
+}
+
+# PIT 03.4B: read-only flight diagnostics reset before each round.
+if !isHelper && map(pit_core_version) = 1 && roundState < 2 {
+    map(pit_air_kind) := 0;
+    map(pit_air_y0) := 0;
+    map(pit_air_peak) := 0;
+    map(pit_air_ticks) := 0;
+    map(pit_air_landed) := 0;
 }
 
 # No directional guard for Pit fighters. Defense is a dedicated action.
@@ -944,6 +1155,7 @@ if !isHelper && map(pit_core_version) = 1 {
     let pitDebugRate = call PitAttributeRate(const(pit_speed));
     let pitDebugCrouch = call PitScaledFrames(4, $pitDebugRate, 2);
     appendToClipboard{text: "\nMOV RATE %v | F/B/R %v/%v/%v | VX %v | CR %vf"; params: $pitDebugRate, const(velocity.walk.fwd.x) * $pitDebugRate, const(velocity.walk.back.x) * $pitDebugRate, const(velocity.run.fwd.x) * $pitDebugRate, vel x, $pitDebugCrouch}
+    appendToClipboard{text: "\nAIR K %v | T %v | MAXH %v | RISE %v | Y %v | LAND %v"; params: map(pit_air_kind), map(pit_air_ticks), map(pit_air_peak), max(0, map(pit_air_peak) + map(pit_air_y0)), pos y, map(pit_air_landed)}
 }
 
 # Preliminary 1v1 Armor HUD; draw only for initialized root players in a

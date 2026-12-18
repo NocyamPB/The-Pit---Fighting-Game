@@ -1,3 +1,158 @@
+THE PIT - DEVELOPMENT 03.4B / Fixed-apex airborne Speed
+------------------------------------------------------
+Prerequisite: locally validated 03.4A MAIN (all tests passed, designer).
+Keep 03.4A Git checkpoint and the separate frozen 02.6.2 online test build.
+Online 02.7 remains independent and pending.
+
+MAIN installation: close Ikemen GO, extract into game root, replace
+data/pit/combat.zss, data/pit/README.txt and both kfm.const files.
+Keep the 03.4A local kfm.zss movement migration and the earlier HUD assets.
+No changes to native common1.cns.zss, commands, AIR, or engine.
+Do not install the temporary speed fixture until MAIN tests pass.
+
+Design:
+- Rating 5 rate 1.0, each point changes rate by 12.5% of baseline;
+  duration = base/rate, rounded half up, minimum one tick.
+- Shared state 40 jump startup, 45 existing air jump startup, 50 flight,
+  52 native landing, 105 backward hop and 106 hop landing.
+- Standard jump vertical baseline is universal: launch -8.4, gravity .44
+  in current prototype local coordinates. Shared function stores baseline
+  vertical profiles, not a per-fighter height. Existing native air jump
+  baseline -8.1 and backward-hop baseline -3.8 remain distinct. These
+  are native prototype movement values, not final gameplay balancing.
+  Air jump's extra rise is relative to its own takeoff position; do not
+  conflate it with a single standard jump's absolute apex. Native airjump
+  limit and height threshold remain unchanged; no new commands.
+- Preserve baseline native movement. For other rates, calculate the
+  integer ascent duration, choose fitted launch velocity and gravity to
+  reproduce the same sampled apex, then apply the difference between
+  fitted and native gravity from the second state update onward.
+  Keep physics A; keep native landing, stage interactions, and stateType A.
+  No position forcing or global gravity constant edits. Movement rate
+  scales horizontal launch velocity to retain approximately similar
+  directional travel range despite different airtime (rounding, stage
+  boundaries and player collision can alter actual distance).
+- Jump startup and landing single-pose AIR durations scaled. Native
+  air jump startup, backward-hop early ctrl return and recovery scaled.
+  Airborne animations maintain original cadence: the visual apex pose
+  may occur at a different moment. Future art animation sync is separate.
+- Falling, hit, grapple, knockback, and status states are unchanged.
+  Agility, combat action timings, turning, Stamina and Super unchanged.
+  Ground Speed and Armor HUD remain the validated 03.4A implementation.
+  Do not change base gravity in the character configs to scale jumps.
+- Jump timing model assumes position-before-gravity integration. Exact
+  tagged runtime source could not be retrieved here and game cannot run
+  here. Local measured apex, flight and state timing are acceptance gates,
+  not claims of completed runtime validation.
+
+Predictions: unobstructed ordinary neutral jump from ground; simulation
+ticks, not wall-clock time. Compare measured native baseline first.
+                        SPD5 Balanced       SPD2 Heavy
+ Rate                   1                  .625
+ Jump anticipation      3                  5
+ Max ordinary height    84.4               84.4
+ Flight (approx)        40                 64
+ Landing recovery       3                  5
+ Forward X/tick         2.5                1.5625
+ Backward X/tick       -2.55              -1.59375
+ Native airjump startup 2                  3
+ Airjump extra height   78.66              78.66
+ Hop height             18.36              18.36
+ Hop flight (approx)    19                 28
+ Hop early ctrl tick    2                  3
+ Hop state106 recovery  7                  11
+ Note: native engine may route hop into state52 instead of state106;
+ validate against original state path. Air jump from an elevated origin
+ takes longer to reach ground than its return-to-origin flight.
+
+Ctrl+D new diagnostic:
+ AIR K (1 standard, 2 air jump, 3 hop) | T (last observed airborne
+ state Time+1) | MAXH (observed max height above ground) | RISE
+ (observed rise from start of sampled flight state) | Y (native negative
+ position above ground) | LAND (1 completed native landing, 0 otherwise)
+ Reset before rounds. State 45 -> 50 begins fresh observation so K2 is
+ the latest flight; it is not total elapsed time of both jumps.
+ The actual number of state ticks and observed apex can differ from
+ ideal model due to engine update order and float rounding. Treat approx
+ 1 unit apex alignment and 1-2 tick duration difference as measurement
+ tolerance, not permission for materially different heights.
+
+MAIN local validation (Versus, human controlled; tap Up and release
+quickly to avoid triggering the preexisting air jump; no hit/interruption):
+01 Launch cleanly, both stats and starting resources correct. No fixture.
+02 Balanced neutral jump: observe AIR K1, MAXH and T after landing (LAND1),
+   approximately 84.4 and 40. Record exact observed values.
+03 Heavy neutral jump: same measured apex as Balanced (within 1 local
+   unit, not sprites/top of head); approximately 64 ticks. Record results.
+04 Reverse chars/player positions, both sides of stage; equal peak and
+   profile-specific flight independent of P1/P2 and facing.
+05 Forward and backward jumps both characters, in open space: same apex
+   as neutral, appropriate horizontal direction and speed. Similar
+   horizontal distance per jump (not mathematically exact after rounding).
+06 Observe takeoff and landing: Balanced 3+3, Heavy 5+5 ticks. No animation
+   or state freezing; release/repeat/hold directional input, quick jumps,
+   jump crossing, stage edges and collision behave normally.
+07 Native airjump: use preexisting command while above height threshold
+   if reachable. K2, extra rise roughly 78.66 (not total max height);
+   Heavy slower, normal native jump limit. No infinite airjump or stuck
+   fighter. If inaccessible in current command setup mark N/A.
+08 Native backward hop if accessible (preexisting BB), K3, peak approx
+   18.36 both, flight about 19 vs 28. Land and release control normally.
+   If inaccessible mark N/A. No new dash input expected.
+09 Ground Speed still correct. Crouch/rise, walk and run if accessible;
+   auto-turn unchanged. Armor HUD alignment unchanged.
+10 Jump over opponent and test ordinary Control against airborne target:
+   no midair ground grapple. Landing remains vulnerable when grounded.
+   Test jumping during Unstable: no new escape or control while locked.
+   Verify Power knockback/grapple release behavior unchanged.
+11 Ordinary damage, Armor absorption/overflow, all four counters and
+   clashes, neutral Attack-Control and Defense-Power interactions,
+   pre-active/active Power interception and eligible Control windows,
+   whiff/recovery, no duplicate damage or stuck fighters. Repeat all 16
+   ordered relationships with reversed roles using the same ground
+   contact geometry. Stamina and Super unaffected, no grant fixtures.
+12 Round and match resets restore profiles/resources and AIR diagnostics;
+   no stuck state or phantom jump after round change.
+
+TEMPORARY TEST fixture after main passes: close game and extract fixture
+ZIP. Only both kfm.const files replaced; other attributes unchanged.
+                     Balanced SPD1        Heavy SPD10
+ Rate                 .5                  1.625
+ Anticipation         6                   2
+ Standard peak        84.4                84.4
+ Standard flight      80                  24 (quantized ascent)
+ Landing              6                   2
+ Hop peak             18.36               18.36
+ Hop flight           36                  12
+13 Confirm fixture profiles and reverse positions: AIR K1 neutral
+   jump peak unchanged; flight duration differs as predicted. Heavy now
+   jumps faster. Record MAXH / T / LAND for both.
+14 Directional flight, air jump, hop if accessible: same type-specific
+   height; no movement/collision/landing errors. No extra jump count.
+15 Confirm combat regression and original ground speed fixture values
+   (1.2/-1.1 vs 3.9/-3.575 forward/backward).
+16 Close game and re-extract MAIN. Confirm Balanced SPD5, Heavy SPD2;
+   normal jump/ground behavior and resources restored.
+
+Static checks: archived production baseline matched, prior damage,
+Armor grants, HUD, ground states and resolver code unchanged. Both
+characters' AIR start/land durations checked. Exact rational discrete
+simulation reproduced per-action apex across Speed1..10, plus safety
+ratings outside creation range. Engine runtime remains untested here.
+If any peak difference or timing failure occurs, send exact AIR values,
+state and log/screenshot. Do not advance until fixed.
+
+Git checkpoint only after MAIN and fixture restored and validated:
+git add data/pit/combat.zss data/pit/README.txt
+git commit -m "feat: scale airborne speed while preserving jump height"
+git tag dev-03.4b
+Next gate: 03.4C Agility, with action phase/animation/hitbox coordination.
+03.4D turning remains separate.
+
+PREVIOUS README (historical 03.4A and earlier; don't reinstall old
+patches or fixtures over current build).
+------------------------------------------------------
+
 THE PIT - DEVELOPMENT 03.4A / Ground Speed + Armor HUD alignment
 ----------------------------------------------------------------
 Prerequisite: 03.3B MAIN, validated locally by designer (all checks passed).
