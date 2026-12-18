@@ -1,3 +1,116 @@
+THE PIT - DEVELOPMENT 03.6A.1 - STAMINA REGENERATION REBALANCE
+Prerequisite: 03.5D validation. This archive is cumulative; includes 03.5D
+throw + new resource ledger. Do not install earlier patch on top except
+to roll back. Test fixture is a separate archive; restore 03.6A.1 main.
+Confirmed 18 Dec 2026: documented prototype costs, 75% on initiation,
+25% on successful connection; only positive Stamina permits starting.
+Can overspend into negative; finish already admitted action normally.
+Attack 5, Defense 4, Control 7, Power 9, Heavy throw follow-up 15.
+All are individually configurable in each kfm.const. Crouch variants same.
+Whiffs, losing counters, mutual clashes pay 75%; counter winners,
+successful Defense and both neutral A/C or D/P participants pay full.
+No duplicate cost if Attack connects before the neutral grapple. Throw
+follow-up is a guaranteed connected grip; charge its full cost immediately
+on admitted fresh press, even if landing occurs after thrower can act.
+No extra cost when landing. If no positive Stamina second C cannot throw.
+Do not apply persistent Exhausted or full-restoration combo restriction
+yet (03.7), so combo can still be attempted again once positive in 03.6A.
+
+03.6A.1: designer requested one-third of original regeneration.
+Regeneration 6/s base * attribute rate(Vitality), 60 simulation ticks/s.
+Balanced VIT5 6/s = .1/tick, Stunned 3/s = .05/tick.
+Heavy VIT3 4.5/s = .075/tick, Stunned 2.25/s = .0375/tick.
+Stunned halves regeneration, including while Prone. Otherwise involuntary
+states regenerate at normal rate, including held/thrown victim, knockback
+when unstunned and Prone recovery. No regen during action startup, active
+or Power pre-active, or grappler's pre-recovery hold. Final 14f grapple
+recovery and post-release throw animation recovery regenerate. Walking,
+jumping, crouching, turning and idle regenerate; engine-paused time and
+between-rounds don't tick. Round reset to own maximum. No native meter,
+no Super generation, no resource HUD redesign yet. Rounded to .0001 point
+to preserve the Heavy half-rate. A completed expense remains in the PAID
+diagnostic even if recovery replenishes some or all of the live pool.
+Debug STA ACT (1/2/3/4 basic, 5 throw), PAID/normal cost SET successful,
+N number of initiated components, SPENT accumulated gross cost, GAIN
+accumulated actual regeneration, REGEN eligible and RATE current /s.
+Total spent checks: whiff A/D/C/P 3.75/3/5.25/6.75; full 5/4/7/9.
+Heavy whiff D + successful grapple + accepted throw=25 gross (3+7+15);
+successful D + successful grapple + throw=26 gross. Net pool differs
+due to regeneration. Balanced and Heavy start 75/50; no cap overflow
+or zero clamp. Attack starting at exactly 1 yields -2.75 at startup and
+-4 if successful before recovery; debt regen allows basics when >0.
+
+VALIDATION: first validate 03.5D separately. Then install 03.6A.1 main:
+A. Load A/B both positions, correct 75/50 pool, other resources unchanged.
+B. Test each whiff, hit, counter, clash and both neutral interactions.
+   Check PAID and SPENT, not just remaining STA (regen starts in recovery).
+   Both roles. Blocked Power and Defense both full cost, same-action clash
+   both 75%, counter winner full and loser 75%. Attack already connected
+   before neutral grapple should not double charge. Ground pickup full.
+C. Startup/active/preactive freezes regen; recovery, idle, movement restore.
+   6/4.5 normally; 3/2.25 while Stunned, and normal Prone after Stunned.
+   Held/airborne victim normal unless Stunned. Grappler recovery only;
+   thrower regen only once released. No cap overflow or regeneration at KO.
+D. Heavy DCC spends 15 exactly once on accepted follow-up, no extra
+   at landing; early/held/late C pays no throw cost. Whole sequence gross
+   25 if D whiff, 26 if D successful. Check damage/status unchanged.
+E. Install 03.6A.1 TEST (optional after A-D). Mapped unused c button sets
+   source STA=1; Down+c sets -5 (both only idle/crouch, no damage).
+   Immediately attack from near 1, observe pending cost/debt; near -5
+   basic action blocked until positive (movement stays possible).
+   Z / Down+Z remain the previous Prone and Stunned+Prone fixtures.
+   Run both player positions and check regeneration while both simultaneous
+   vs after STN. Test held victim with debt if feasible. Confirm no
+   infinite negative initiation, no charged rejected command.
+F. New rounds restore own 75/50 and reset gross ledger. Reinstall 03.6A.1 main;
+   c and Z no longer change pools/status; normal Heavy throws still work.
+G. All 16 standing relationships in both slots, all new prone/crouch behavior
+   and status, turning and throw prior mechanics remain intact when there is
+   sufficient Stamina. Super unchanged. No stuck characters and no fatal
+   or duplicate hit. Online remains pending. Don't add fixture to Git.
+No executable available here; archive/static checks only; runtime pending.
+
+
+THE PIT - DEVELOPMENT 03.5D - OVERHEAD THROW CONTINUATION
+Prerequisite: 03.5BC accepted locally by designer.
+Install at game root; overwrite the shared combat source and both character
+folders' supplied files. 03.5D has NO Stamina gameplay changes.
+The legacy 03.5BC placeholder forward toss is replaced by the actual existing
+prototype AIR animation 810 (thrower) and 820 (victim), starting at element 6
+after the existing grapple reaches its held pose. No new sprite or AIR asset.
+The lift uses the existing authored animation timing and paired offsets.
+Default rearward throw only; the optional original hold-forward variation is
+not implemented. At throw time 17 the victim is released into state 9114 and
+flies using the original launch direction/speed and gravity (world-space rear
+direction 2.8, y=-7, gravity .4); source continues the authored recovery to
+time 47. No native hitdef/targetlifeadd, recovery roll, bounce or native gethit.
+The victim, not the source's recovery clock, owns ground-contact damage.
+On downward contact with ground apply the single full STR hit using pre-Prone
+Armor and Resistance; only then apply Stunned (30/90 base, CON) and Prone
+(30 base, SPD), if alive. Existing earlier Stunned may remain during flight,
+but the throw-specific status does not start before landing. Bound/flight
+states reject unrelated ordinary combat; Prone recovery has no invulnerability.
+
+D->C window unchanged (30 ticks); first C still must successfully grapple.
+Second fresh C held-input edge allowed only at hold t>=20 and before release
+(t=37 ordinary /32 counter). Earlier presses do nothing; must release then
+press anew within window. Holding C cannot auto-throw, including across t20.
+Debug DCC WAIT/HOLD shows ticks before window / to ordinary release; THROWS
+increments upon landing, BASE is the last landed Stunned base.
+No new general combo engine. All earlier attribute values, Stamina/Super
+inactive, Prone/crouch and ordinary grapple durations unchanged.
+
+03.5D TEST: Heavy vs Balanced, D whiff and actual successful D counter,
+then grapple, release C, press again after WAIT 0. Early C and held C
+cannot trigger; late C after release is ordinary input. Validate 37/32
+holds, t20 through release-1 accepted, both slots and corners; overhead
+pose, rearward trajectory, no throw-specific STN/Prone until landing,
+same 30 added raw damage once, BASE30/90 and CON/SPD behavior, KO safety.
+Verify standard standing A/D/C/P, all counters/clashes, Prone/crouching
+rules, turning and ordinary grapples; restore full starting pools new round.
+
+
+HISTORICAL RECORD - 03.5BC AND EARLIER (superseded by above)
 THE PIT - DEVELOPMENT 03.5B/C - Prone, crouched actions and Heavy D-C-C
 ========================================================================
 Prerequisite: validated 03.5 Constitution and contact-facing correction.

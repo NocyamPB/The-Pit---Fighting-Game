@@ -82,12 +82,13 @@ if (stateType != A && ctrl) ||
 # and able to act.
 
 if roundState = 2 && !aiLevelF &&
-   ((stateType = S && stateNo != 12) || stateNo = 11) && ctrl && gameTime >= map(pit_stunned_until) && !map(pit_turn_pending) && !map(pit_prone) {
+   ((stateType = S && stateNo != 12) || stateNo = 11) && ctrl && gameTime >= map(pit_stunned_until) && !map(pit_turn_pending) && !map(pit_prone) && map(pit_stamina_current) > 0 {
 
     # ATTACK
     # Standing light punch
     if command = "a" {
         map(pit_dcc_stage) := 0;
+        map(pit_sta_pending) := 1;
         changeState{value: cond(stateNo = 11, 9301, 200)}
 
     # DEFENSE
@@ -100,6 +101,7 @@ if roundState = 2 && !aiLevelF &&
             map(pit_dcc_until) := 0;
             map(pit_dcc_x_ready) := 0;
         }
+        map(pit_sta_pending) := 2;
         changeState{value: cond(stateNo = 11, 9302, 1300)}
 
     # CONTROL
@@ -113,12 +115,14 @@ if roundState = 2 && !aiLevelF &&
         } else {
             map(pit_dcc_stage) := 0;
         }
+        map(pit_sta_pending) := 3;
         changeState{value: cond(stateNo = 11, 9303, 800)}
 
     # POWER
     # Standing heavy kick
     } else if command = "y" && stateType = S {
         map(pit_dcc_stage) := 0;
+        map(pit_sta_pending) := 4;
         changeState{value: 240}
     }
 }

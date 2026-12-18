@@ -328,3 +328,10 @@ name = "holddown";Required (do not remove)
 command = /$D
 time = 1
 
+
+; PIT 03.5D: live Control hold, not the buffered attack command.
+[Command]
+name = "pit_hold_control"
+command = /x
+time = 1
+buffer.time = 1

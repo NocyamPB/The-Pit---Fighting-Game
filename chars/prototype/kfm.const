@@ -96,11 +96,18 @@ down.friction.threshold = .05         ;If the player's speed drops below this th
 ; Health capacity is [Data] life above. Do not duplicate it here.
 ; Armor starts at pit_armor_start each round and has no fixed maximum.
 ; Percentage values are whole percentage points: 10 means 10%, not 0.10.
-; Native life and Armor resolve independently; Stamina/Super still dormant.
+; Native life and Armor resolve independently; Stamina active; Super still dormant.
 [Constants]
 ; PIT 03.5C - character-specific first throw route
 pit_dcc_enabled = 0
 pit_armor_start = 0 ; points; round-start pool, not a maximum
+; PIT 03.6A provisional per-character action costs, in stamina points.
+pit_sta_cost_attack = 5
+pit_sta_cost_defense = 4
+pit_sta_cost_control = 7
+pit_sta_cost_power = 9
+pit_sta_cost_throw = 15
+pit_sta_regen_base = 6 ; points per second at Vitality 5
 pit_stamina_max = 75 ; points; creation range 25..100
 pit_super_max = 200 ; points; 100/150/200/250, 50 per node
 pit_strength = 20 ; raw damage base; no approved maximum
