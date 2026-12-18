@@ -82,7 +82,7 @@ if (stateType != A && ctrl) ||
 # and able to act.
 
 if roundState = 2 && !aiLevelF &&
-   stateType = S && ctrl && gameTime >= map(pit_unstable_until) {
+   stateType = S && ctrl && gameTime >= map(pit_unstable_until) && !map(pit_turn_pending) {
 
     # ATTACK
     # Standing light punch

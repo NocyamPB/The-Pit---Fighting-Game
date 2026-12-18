@@ -98,13 +98,13 @@ down.friction.threshold = .05         ;If the player's speed drops below this th
 ; Percentage values are whole percentage points: 10 means 10%, not 0.10.
 ; Only native life changes combat until its own milestone; Armor is storage-only.
 [Constants]
-pit_armor_start = 200 ; points; round-start pool, not a maximum
+pit_armor_start = 100 ; points; round-start pool, not a maximum
 pit_stamina_max = 50 ; points; creation range 25..100
 pit_super_max = 150 ; points; 100/150/200/250, 50 per node
 pit_strength = 30 ; raw damage base; no approved maximum
 pit_might = 7 ; rating 1..10
 pit_brutality_pct = 300 ; percent; prototype only
-pit_resistance_pct = 15 ; percent; cap unresolved
+pit_resistance_pct = 10 ; percent; effective Resistance clamped 0..75
 pit_defense = 9 ; rating 1..10; NOT native defence
 pit_speed = 2 ; rating 1..10
 pit_agility = 3 ; rating 1..10

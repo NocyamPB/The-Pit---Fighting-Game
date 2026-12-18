@@ -1,3 +1,309 @@
+THE PIT - DEVELOPMENT 03.5 / Constitution and contact-facing correction
+-----------------------------------------------------------------------
+Prerequisite: 03.4D main installed. Designer reports local validation
+except wrong-direction knockback when the victim has not turned yet.
+Preserve the 03.4D starting point and frozen 02.6.2 online build.
+02.7 remains pending. This patch is PREPARED, not engine-validated.
+
+INSTALL: close Ikemen GO, extract MAIN over the game root (not into a
+subfolder). Replace data/pit/combat.zss, data/pit/README.txt and both
+prototype kfm.const and command.zss. Existing 03.4C kfm.air/kfm.zss,
+03.4A lifebar alignment, HUD assets, and other files stay unchanged.
+TEST: extract the fixture ONLY after initial main tests. Then reinstall
+MAIN (all files) to restore the profiles and remove ALL test logic.
+
+03.4D.1 - CONTACT FACING
+A genuine confirmed attack/contact resolves using the original collision
+verdict. Before applying damage or a paired/status reaction, reorient the
+recipient toward the actual attacker position. Finish a pending turn
+immediately, without clearing ordinary Unstable, changing committed
+action timing or creating an extra hit opportunity in that simulation
+tick. The turn correction counts as completion; the existing six-frame
+nonrefreshing turn grace applies to completion of a timed turn.
+Damage to Armor alone qualifies; blocked Power and committed damage-free
+counters/clashes qualify; a whiff or mere candidate does not. A central
+damage helper also handles positive sourced damage. At coincident centers
+retain facing as deterministic fallback. Power snapshots its world-space
+knockback direction at contact, away from the source; later facing
+changes do not reverse the existing slide. The 12f/3-unit speed and
+knockback displacement have not been scaled by Constitution.
+
+03.5 - CONSTITUTION (prototype implementation pending local tests)
+rate = max(0.25, 1 + 0.125*(CON - 5)); duration = max(1, floor(base/rate+0.5))
+for positive duration bases. Minimum rate is a defensive code safeguard.
+Snapshot target Constitution at application; never rescale remaining
+time each tick. Reapplications take max(old deadline, new deadline).
+Direct A/D/P counter or Power intercept: base 48f.
+Clash (each fighter independently) and ordinary/blocked Power: base 30f.
+Ordinary/neutral grapple: hold 37f, then base 12f release Unstable.
+Counter grapple: hold 32f, then base 24f release Unstable.
+The paired hold, including its last 14f recovery, is not a status and
+stays unchanged. Ordinary regrapple protection is independent and lasts
+max(base release duration, CON-scaled release duration), so CON cannot
+create a guaranteed grapple loop or weaken original protection.
+The Speed-based turn lock, Speed locomotion, Agility phase durations,
+and committed attack recovery are unaffected. Existing guaranteed
+Power effects remain guaranteed. Other status effects, Might/Defense
+chance and severity, Stamina costs/regen, Super gains remain future work.
+
+CON profile             rate      U30 U48 REL12 REL24 PROT12 PROT24
+Balanced 5              1.000      30  48    12    24     12     24
+Heavy 8                 1.375      22  35     9    17     12     24
+TEST Balanced 1         0.500      60  96    24    48     24     48
+TEST Heavy 10           1.625      18  30     7    15     12     24
+
+Ctrl+D: cycle debug player as usual; use the displayed values, since
+frame capture may miss the exact first tick. TURN: P pending, F actual
+facing, HIT correction count, KB last world knockback sign (-1 left,
++1 right). CON RATE: target multiplier; U BASE/SCALED last applied
+base/scaled frames, REM actual remaining ordinary Unstable, KEEP=1 when
+previous deadline was longer. REL BASE/U/PROT release basis, scaled
+restriction and separate ordinary regrapple protection; historical
+diagnostic fields persist until next application/round reset.
+
+VALIDATION - check PASS/FAIL; record any reproduction or screenshot.
+A. Main: back-hit during pending turn, particularly Heavy committed
+   Power startup/recovery: Power victim rotates toward actual attacker
+   before sliding away. Both sides and reversed player roles. Check
+   Armor-only, unarmored, ordinary Attack and Defense-vs-Power. No
+   whiff correction. No cancelled move or extra damage on damage-only
+   contact; no loss of independent Unstable. Turning locks still work.
+B. Main: ordinary/blocked Power, each clash, A/D/P direct counters
+   and Power intercept yield table U30/U48 per received effect. A vs B
+   clash has different durations. Hold/release times match table,
+   correct protection even after high-CON victim regains control.
+   Test ordinary and counter grapples and neutral Attack-Control.
+C. Main regression: verify all 16 ordered wheel pairs, swapped slots;
+   phase timings, fixed apex, Speed turns (A15/B24), recovery, Control
+   interception rules, 12f slide, damage/Armor/grants/HUD unchanged.
+   HP750 ARM0 STA75 SUP0/200 vs HP1000 ARM100 STA50 SUP0/150.
+   Stamina/Super unchanged; rounds and new match reset diagnostics.
+D. Fixture (temporary): Balanced CON1, Heavy CON10 only; all other
+   stats remain main. C swaps the pressing fighter to the other side
+   55 local units from opponent (center stage; not paired/airborne);
+   press while turning if needed. Reproduce rear Power contact during
+   Heavy's turn and both directions, verify HIT increments and KB
+   moves away. Avoid simultaneous Power clash if testing ordinary hit.
+   Z applies self Unstable (48 base), Down+Z applies 30 base, single
+   press per application, no damage. Map unused C/Z if necessary.
+   Verify fixture durations in table; when possible use slow motion or
+   frame stepping to apply shorter duration before old expiry: KEEP1
+   and remaining time follows old deadline. Apply longer before short
+   expiry: deadline extends. No shortening, additive stacking, damage
+   or resource gain; no stale lock after expiry. Check hold/release and
+   regrapple protection in fixture. Restore MAIN: CON5/8, C and Z no
+   fixture effect. Repeat main facing and Constitution tests.
+
+Static verification: exact 03.4D archive baseline; old ground/air,
+Agility phase metadata, damage math, Armor grants, hold logic preserved.
+Rational duration model checked CON1..10 and both world-space directions.
+No local Ikemen GO executable/runtime match was performed. 03.5 remains
+pending designer validation. Do not tag until verified.
+
+
+HISTORICAL DEVELOPMENT RECORD (03.4D AND EARLIER)
+The steps below are retained for reference only. Earlier rules or
+installation instructions are superseded by the 03.5 contract above.
+
+THE PIT - DEVELOPMENT 03.4D / Turning restrictions + Heavy rebalance
+-------------------------------------------------------------------
+Prerequisite: 03.4C MAIN validated locally; designer reports all working.
+Preserve 03.4C checkpoint and separate frozen 02.6.2 online build.
+Online 02.7 remains independently pending.
+
+MAIN: close Ikemen GO, extract into game root, replace
+data/pit/combat.zss, data/pit/README.txt, and each prototype's
+kfm.const and command.zss. Keep 03.4C kfm.zss/kfm.air and prior HUD assets.
+No new art, engine files, buttons or permanent teleport commands.
+Test archive ONLY after main acceptance. Reinstall MAIN to restore both
+configs AND command.zss and remove temporary side swaps.
+
+APPROVED DESIGN REBALANCE - 2026-12-17:
+Heavy starting Armor 200 -> 100; Resistance 15% -> 10%.
+Balanced unchanged. Heavy's other attributes, health 1000, STA 50,
+SUP 150, STR 30, SPD 2, AGI 3 remain unchanged.
+Main starting states: Balanced HP750 ARM0 STA75 SUP0/200;
+Heavy HP1000 ARM100 STA50 SUP0/150; ARM resets to 100 each round.
+Armor absorbs raw damage before Resistance; Heavy's HUD starts ~10%
+full (Armor/MaxHealth). Against targets with zero Armor:
+                         Balanced target     Heavy target
+ Balanced A/C/P          20/10/40             18/9/36
+ Heavy A/C/P             30/15/60             27/14/54
+ Raw Armor damage (same both targets): Balanced 20/10/40,
+ Heavy 30/15/60. All damage and grant logic unchanged. Example:
+ Heavy with ARM10 receiving Heavy Attack loses 10 ARM and 18 HP.
+
+TURNING (MOV-02, 03.4D prototype):
+- Baseline 0.25 seconds = 15 simulation ticks at 60fps. Divide by
+  GROUND Speed rate (12.5% points above/below rating 5), round half
+  up, minimum one frame. Not asymmetric AIR rate, Agility, or
+  Constitution. Balanced 15 ticks, Heavy 24 ticks.
+  Speed 1  2  3  4  5  6  7  8  9  10
+  Turn 30 24 20 17 15 13 12 11 10   9  ticks
+- Measure opponent's absolute world side (facing-relative P2Dist X
+  times current facing). A 4-local-unit center deadband ignores
+  overlap/touching jitter. Observe actual new side, not simply facing.
+  Native automatic turning is suppressed only during active opted-in
+  1v1 play; jump entry no longer forcibly faces enemy. No other
+  movement/action timing changes; native manual Turn used at finish.
+- First genuine crossing starts an immutable deadline, not a timer
+  restarted every tick or on new crossings. While pending, latest
+  stable side updates but deadline never resets or cancels. One timed
+  correction may end with no flip if opponent returned to original
+  side; this still consumes the original timer.
+- During grounded neutral control, enter turn state 9107 (standing)
+  or 9108 (crouching) with no movement, no attack boxes, ctrl=0. Use
+  ordinary idle/crouch pose until facing flips; deliberate provisional
+  visual. Vulnerable to normal damage, grapples, knockback, and
+  ordinary Unstable. A turn is logically Unstable/action-locked but
+  NOT the same map/status as counter Unstable. Ignores Constitution and
+  future Fortified. No native guard or immunity. The -1 command gate
+  also rejects pending turns. In crouch return to held crouch or normal
+  stand-up transition when released.
+- DO NOT cancel committed action, scaled recovery, active airborne
+  movement or hit reaction. Timer starts alongside those states, and
+  only actual grounded neutral control is held if the timer still runs.
+  If elapsed before neutrality, face latest side and allow control
+  then, with no added wait. Ordinary Unstable and grapple/release
+  retain priority; concurrent turn timer may expire while disabled.
+  Do not track/start new turns while either fighter is in shared
+  paired grapple states 9102/9103. Resume side observation after pair.
+  Interruption cannot erase ordinary Unstable or refresh turn timer.
+- At actual completion align to latest stable world side, then return
+  to control. PROVISIONAL anti-lockout grace: 6 ticks after completion
+  of a timed turn; a new crossing in grace is corrected immediately
+  when eligible, without another timed lock and without refreshing
+  grace. Fresh genuine crossings after grace may start a new lock.
+  This is a tuning safeguard, not a final design value.
+- Each fighter independently tracks own facing/side/deadlines in maps.
+  Round end, KO/non-active opted-in context clears diagnostics and turn
+  tracking. No additional stats/status generation. Online not validated.
+- Existing combat states, hitbox resolver, damage, Armour, ground and
+  air trajectories, Agility, statuses and grapples remain unchanged.
+  If crossing changes position/facing, different contact can legitimately
+  change combat outcome; compare identical contact geometry/phase.
+
+Ctrl+D diagnostics:
+ TURN P pending (1 yes), REM unelapsed deadline (0 can still be pending
+   during committed nonneutral states), DUR scheduled ticks (0 in grace),
+   EL elapsed from initial detection to actual finish (-1 not finished),
+   N timed turn starts, C timed turn completions, G grace ticks remaining,
+   GC grace-only instant corrections, SIDE latest observed side /
+   committed facing side (world sign -1 left +1 right), F actual facing.
+ Ordinary U still means existing persistent Unstable, not turn lock.
+ For a standing fighter free at detection with no hit/interruption,
+ expected DUR and EL 15 A or 24 B; real capture may appear +/-1 tick
+ based on state processing/display order. EL can be longer only when
+ another state deferred actual completion; deadline itself never extends.
+
+MAIN LOCAL VALIDATION (Versus, both human-controlled, 100% Life):
+A - Heavy rebalance
+01 Launch without compilation/runtime errors. Correct stats; Balanced
+   HP750 Armor0 RES0%, Heavy HP1000 Armor100 RES10%; Heavy HUD ~10%.
+02 Hit Heavy with A and B ordinary A/C/P; raw Armor loss unaffected.
+   Deplete Armor, verify new Health losses A->B 18/9/36,
+   B->B 27/14/54; A->A 20/10/40, B->A 30/15/60.
+   Overflow example Heavy with ARM10 receives Heavy Attack -> 10 ARM,
+   18 HP. No duplicate transactions, correct outgoing/incoming debug.
+03 Both reversed player slots, next round and new match restore
+   correct new starting resources; no test-only grants.
+
+B - Genuine turn tests
+04 Idle same-side movement, wait, walk back/forward/crouch near each
+   other without crossing; no timed lock. N/C remain 0, F facing enemy.
+05 Jump forward over standing opponent, release Up (avoid second jump).
+   Grounded defender's P1 REM counts down; DUR A15/B24. While locked
+   no walk, jump, crouch-change or basic actions; old F held until
+   deadline and then faces new side. Idle defender EL approx DUR.
+06 Do same when defender is crouched (state9108): crouching hurtboxes
+   remain, no acting, returns held crouch if down held (or rise if
+   released); no freeze. Same durations.
+07 Repeat crossing both directions, reverse character/player roles.
+   Jumper maintains trajectory and is aligned only when eligible after
+   landing. If turn deadline elapsed during flight/recovery no added
+   delay; if not, only remaining ticks held. No instant pre-deadline
+   automatic turn or forced jump-entry flip.
+08 Genuine crossing during active/startup/recovery: current action
+   completes facing its original direction; no forced cancel. At next
+   grounded neutral control, only remaining turn ticks are held; no
+   action before facing correction. Verify each character.
+09 Ordinary damage hits turning fighter without cancelling restriction;
+   Power/Control may interrupt via existing knockback/grapple/Unstable.
+   Existing U durations, pair/release and knockback never restart or
+   truncate because of turn. Turn deadline runs independently; no pair
+   reposition-triggered duplicate locks during held sequence.
+10 Repeated natural crossings/near overlap and corners: no auto-turn
+   spam, count increases only on fresh genuine side change. No stuck
+   character. Both sides eventually face correctly.
+11 KO, round transitions, repeat matches: TURN counts and pending reset;
+   full resources; no phantom restriction. No wrong facing at spawn.
+
+C - Combat regression
+12 03.4A/B/C: Ground rate, asymmetric AIR rate/peak and Agility whiffs
+   (A20/28/28/42, B27/37/37/56) unchanged. Power Pre-Active, active
+   collision box and phase transitions unchanged (Ctrl+C/D).
+13 All 4 direct counters, all 4 mutual clashes, neutral A/C and D/P,
+   Power interception in Pre-Active/Active, early startup/recovery
+   grapple windows and Attack vs Pre-Active Power remain functional.
+   16 ordered interactions with reversed player roles using appropriate
+   contact geometry. Unstable/knockback/recovery/grapple unchanged.
+14 No duplicate damage, unintentional Armor grants, stuck states,
+   changes to Stamina/Super or other attributes. Resource HUD fine.
+
+D - TEMPORARY stress fixture (after main validation)
+Close game and extract TEST. Only kfm.const and command.zss each.
+Balanced SPD1 => turn 30 ticks, Heavy SPD10 => turn 9 ticks.
+AGI unchanged (5 and 3), new Heavy ARM100 RES10% unchanged.
+TEST ONLY: map the unused Ikemen C button to keyboard/controller if
+needed. Press C on a fighter (not held/airborne) to side-swap that
+fighter 55 local units to opposite side of opponent. The diagnostic
+teleport intentionally bypasses the test mover's turn lock. It deals no
+damage, changes no gameplay resources/deadlines, and has no main move.
+For precise turn tests stay center stage, use single C presses with
+release in between; corners or player push can change actual position.
+15 Do natural jumps and single C swaps both directions. Observe A DUR30,
+   B DUR9, EL approximates duration when defender idle. Same-facing pair
+   does not acquire another timer without a genuine crossing.
+16 A defender SPD1: rapidly swap B back and forth with C while A P1.
+   N increases once, REM never increases, DUR remains30; C completion
+   once; A faces latest side and regains control; no early timer cancel.
+   Repeat reversed slots and for B where practicable.
+17 During 6-tick grace trigger a new C swap if timing permits (or record
+   video/frame step); immediate correction when neutral, DUR0, GC rises,
+   N unchanged, G not reset. Once grace ends a fresh side swap can
+   start a full new timed lock. If unmeasurable mark grace not measured.
+18 Swap opponent behind fighter in active/recovery and in ordinary
+   Unstable (not paired) while fixture owns side swap. Pending allowed;
+   no forced cancellation and no ordinary U overwrite. Completion when
+   neutral, elapsed can exceed DUR but deadline not extended. Turn
+   must not interrupt or replace ongoing paired grapple.
+19 Close game and re-extract MAIN. Verify B SPD2 RES10 ARM100,
+   A SPD5. Press C: no teleport. Turn counts/rates proper; no fixture
+   command behavior remains. Repeat MAIN key crossing and combat tests.
+
+Static verification: archived 03.4C source exactly matched; previous
+shared damage, resource, status, grapple, Agility/phase/geometry and
+ground/air source preserved (except forced facep2 removed from jump).
+Simulated turn state logic across ratings 1..10, both facings, genuine
+crossing, deadline recross, grace, deferred commitments and deadband.
+Archive contents validated. Cannot execute Ikemen GO or independently
+verify actual native noautoturn/Turn controller timing here. Local
+crossing, hitbox interactions and round reset are acceptance gates.
+Report exact error log, TURN line, F/SIDE and screenshot/video on failure.
+Formal Rules Reference/Handover revision follows 03.4D local acceptance;
+the approved airborne change/rebalance is already recorded in README.
+
+Git after both main + fixture + restored main validated:
+git add data/pit/combat.zss data/pit/README.txt chars/prototype/kfm.const chars/prototype_b/kfm.const chars/prototype/command.zss chars/prototype_b/command.zss
+git commit -m "feat: add independent turning lock and rebalance heavy"
+git tag dev-03.4d
+Next gate 03.5 Constitution after 03.4 documentation checkpoint.
+
+PREVIOUS README (historical 03.4C and earlier; previous Heavy Armor/RES
+and old checkpoints are historical. Do not reinstall older patches
+or fixtures over current MAIN).
+----------------------------------------------------------------
+
 THE PIT - DEVELOPMENT 03.4C / Agility + asymmetric airborne Speed
 ----------------------------------------------------------------
 Prerequisite: 03.4B main locally validated (designer reported all speed
