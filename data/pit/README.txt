@@ -1,3 +1,130 @@
+THE PIT - DEVELOPMENT 03.5B/C - Prone, crouched actions and Heavy D-C-C
+========================================================================
+Prerequisite: validated 03.5 Constitution and contact-facing correction.
+03.5A accepted by designer, 03.5B/C PREPARED for local runtime tests.
+Separate 02.6.2 online checkpoint remains preserved; online 02.7 pending.
+
+INSTALL: close Ikemen GO, extract MAIN into game ROOT, overwrite:
+  data/pit/combat.zss and README.txt;
+  chars/prototype/{command.zss,kfm.const,kfm.air};
+  chars/prototype_b/{command.zss,kfm.const,kfm.air}.
+Retain existing other code/assets, HUD, and character profiles.
+Test fixture is optional after MAIN validation. Reinstall MAIN to remove
+temporary Z hook. No permanent new button or generic combo system.
+
+CONFIRMED DESIGN (18 Dec 2026)
+Unstable renamed Stunned; internal maps/functions also renamed. The
+existing CON behavior, including max-deadline and release protection,
+stays the same. Prone independently disallows action/movement. While
+Stunned and Prone together, Stunned expires first; only then can the
+30-base-frame get-up progress, scaled by GROUND Speed, half-up min 1.
+New Stunned pauses recovery without resetting it. Prone is vulnerable
+throughout, including rise. End at crouch; held Down stays crouched, else
+normal Speed-scaled stand-up transition. Crouch A and D enabled. Crouch
+C is explicitly a ground pickup against Prone only. Standing Control
+cannot grab Prone; standing A/P cannot hit Prone. Crouched A and pickup
+have explicit permission plus low Clsn1 overlap; no global invulnerability.
+On committed pick-up, calculate damage while still Prone, then clear
+Prone immediately and enter the usual grounded 37f paired hold; any
+Stunned deadline remains and release adds the existing max-duration lock.
+The original protection after release remains. No additional automatic
+Prone application on usual Power, clashes, counters or grapples.
+Existing ordinary basic hitpoints and all 16 standing wheel pairs remain.
+
+Damage while Prone: effective RES=0, Armor rate=1.25; raw consumed =
+actual Armor loss/1.25. Thus 20 raw vs 20 Armor -> 20 Armor + 4 HP;
+20 raw vs 100 Armor -> 25 Armor + 0 HP; 20 raw vs no Armor -> 20 HP.
+Damage which CAUSES Prone resolves before applying the condition.
+Strategy credit on actual first transition: source STR * STG/100.
+Balanced 20*0.50=10; Heavy 30*0.50=15. Debug credit only until future
+Super generation. No credit/reset from already-Prone application,
+and no Strategy on an ordinary hit merely because target is Prone.
+
+HEAVY D -> C -> C (isolated prototype route; not general CHAIN system)
+- Only Heavy has pit_dcc_enabled=1, in character [Constants].
+- D need not connect. Complete D or successfully block/counter. Then C
+  must be the NEXT basic action within 30 simulation ticks of regaining
+  control (provisional window). A/P or a C whiff clears; new D starts
+  over. Losing/clashing during D before completion invalidates opener.
+- Actual D counter or D/P block earns the high-reward version; whiffed
+  but completed D gets low-reward. A C opener is a standing C only;
+  crouched ground pickup cannot feed another throw (anti-lock safeguard).
+- First C must actually establish ordinary/counter/neutral grapple.
+  Release the C button and press C again AFTER grapple contact
+  (state 9102) before its existing 37/32-tick hold ends. No repeat from
+  holding, pressing during startup, whiffing or pressing after release.
+- Finisher replaces remaining hold, uses original forward toss prototype
+  (16 tick visual paired arc, then 12 base tick AGI-scaled recovery).
+  On landing once, deal 100% STR extra raw damage (Heavy=30) using
+  normal Armor and RES; then apply Prone + 90 base Stunned if D earned
+  a block/counter, or 30 if it did not. KO targets do not gain Prone.
+  90/30 are BASE Stunned frames, scaled by victim CON. No second
+  Control animation, duplicated grapple damage, generic Brutality
+  accumulation, Stamina cost or active Super generation yet.
+- Balance concern: high version keeps Balanced helpless 120 ticks
+  before crouch; Heavy 65+48=113. Low version 60 / 70. Throw travel and
+  attacker's recovery leave fewer attack opportunities. Verify corner
+  behavior and no guaranteed reset loop. Visuals reuse project sprites.
+
+Ctrl+D: STN replaces U; CON base/scaled/rem/keep = last Stunned
+application/remaining. PRONE 0/1 REM/total IN/OUT counters and STRAT
+CREDIT (last amount, not stored Super). DCC STAGE 0 idle, 1 Defense
+opener, 2 C attempt/hold, READY, SUCCESS (D actual block/counter),
+WINDOW remaining, FRESH (hold has seen old command expire), THROWS
+count and BASE last landed stun. Debug histories reset each round.
+
+VALIDATION
+A. Both load; A750/0/75/200, B1000/100/50/150, normal stats unchanged.
+   Ctrl+D STN shows prior 30/22, 48/35 and release 12/9, 24/17.
+   All 16 ordered standing pairs both slots, Power interception, 12f
+   away knockback, 37/32 held grapple, Speed/Agility/turn unchanged.
+B. Down held in state11: A crouch punch, D crouch guard; confirm they
+   use wheel and same base damage/timing, no standing-pop at recovery
+   if Down held, normal rise if released. No crouch P; crouch C only
+   if opponent is Prone. Standing combos unaffected.
+C. Heavy D whiff then C within WINDOW while nearby; successful grapple,
+   press C again only AFTER hold begins. Target receives extra 30 raw
+   (15+30 total before mitigation), BASE30, is visibly Prone. Repeat
+   actual successful D>A counter then successful C and C again: BASE90.
+   Repeat D/P blocked Power branch if practicable. Both player roles,
+   both facing directions, near corner. B vs A and B mirror.
+   A never performs throw, DCC stage not shown for A. Held C never
+   auto-throws, early/late press and C whiff fail, A/P breaks route.
+   Let D-to-C window expire; ordinary grapple remains unchanged.
+   D loss or clash cannot arm a throw. Successful ground pickup
+   cannot chain into DCC even if previous D was successful.
+D. Prone after throw: no actions/movement; timer REM does not count
+   down while STN active, then A30/B48; held Down exits to state11,
+   can perform A/D; if not held rises to standing. No duplicate hit,
+   no unsolicited Prone from regular Power. With target already
+   prone, crouch A hits only on overlap; standing A/P/C whiff.
+   Test 20 raw vs B Armor: 25 armor loss until it exhausts, then
+   RES-free HP. Crouch C -> immediate Prone clear and normal paired
+   grapple, no reset of other Stunned timer. Stun remains until
+   expiry or max release. Recovery protection stays intact.
+E. Temporary fixture Z: press unused Z to knock opponent Prone without
+   damage (target idle/crouched/Prone); Down+Z also applies BASE90.
+   Test both directions, repeat Z on prone target (no refresh/credit).
+   Base 30/48 get-up; Down+Z Stunned A90/B65 before get-up.
+   B against A credit15 and A against B credit10. Super unchanged.
+   Test Armor math against fresh B, Prone with partial Armor and no
+   Armor, range misses, crouch pickup during simultaneous Stunned,
+   release to crouch, no inescapable looping. Restore MAIN: Z has
+   no behavior, no fixture code; normal Heavy throws still work.
+F. Rounds/KO: reset status and diagnostics, starting resources correct.
+   Lethal throw (HP reaches 0) no extra damage, no orphan paired state.
+   No skipped or duplicate Stunned/Prone or incorrect facing slides.
+   Check no new commands or stuck states, Stamina/Super untouched.
+
+Static checks: new state/animation IDs, balanced syntax delimiters,
+function references, preserved prior damage for non-Prone targets,
+Armor budget conservation, CON/SPD durations and opt-in verified.
+No executable Ikemen GO available here; actual engine compile, local
+playtest and online remain pending. Do not commit fixture or tag until
+validated. The following sections are historical, not current rules.
+
+
+HISTORICAL RECORD -- 03.5A AND EARLIER
 THE PIT - DEVELOPMENT 03.5 / Constitution and contact-facing correction
 -----------------------------------------------------------------------
 Prerequisite: 03.4D main installed. Designer reports local validation

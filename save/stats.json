@@ -1,16 +1,16 @@
 {
-  "playtime": 3488.61,
+  "playtime": 3884.61,
   "modes": {
     "training": {
       "playtime": 0,
       "clear": 0
     },
     "versus": {
-      "playtime": 3488.61,
-      "clear": 9,
+      "playtime": 3884.61,
+      "clear": 10,
       "clearcount": {
         "prototype": 8,
-        "prototype_b": 1
+        "prototype_b": 2
       }
     }
   }
