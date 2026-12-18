@@ -335,3 +335,15 @@ name = "pit_hold_control"
 command = /x
 time = 1
 buffer.time = 1
+
+; Fresh combo press latches, not buffered native attack commands.
+[Command]
+name = "pit_hold_attack"
+command = /a
+time = 1
+buffer.time = 1
+[Command]
+name = "pit_hold_defense"
+command = /b
+time = 1
+buffer.time = 1

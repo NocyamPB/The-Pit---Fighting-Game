@@ -1631,3 +1631,43 @@ Never interpret static checks as runtime validation.
 03.1a debug-only: explicit line break before resource diagnostics and
 separators between appended blocks. No gameplay or attribute changes.
 Use matching 03.1a fixture and restore this MAIN archive after testing.
+
+
+DEVELOPMENT 03.7 - EXHAUSTION AND PROTOTYPE DISPLAY NAMES
+
+All-Rounder = chars/prototype; Heavy = chars/prototype_b. Folder and
+selection paths are unchanged. Character attributes are unchanged.
+EXH 1 latches at stamina <= 0 (start cost, contact cost, or drain).
+EXH 0 only upon restoring the fighter's own maximum or a new round.
+Movement, crouch, jump, turning and existing reactions are not blocked.
+An already-accepted action finishes normally even if its cost exhausts
+the fighter. Basic actions are blocked at <=0; after STA becomes positive,
+basics return but Head Throw and future combos stay locked until full.
+The existing 75/25 cost ledger and negative Stamina debt are preserved.
+First debug line EXH value (entry count/recovery count).
+Regeneration is unchanged: base 6/s, Vitality scaled, half while Stunned.
+Future moves must use PitDrainStamina for enemy stamina-drain effects.
+
+
+DEVELOPMENT 03.7B - FIRST MEDIUM COMBOS (requires 03.7 validation)
+A+A All-Rounder Cutting Slash: 125% STR (25 raw), short 12f base
+Stunned on ordinary hit; existing counters retain 48f base. A-C
+mutual trade stays a grapple. Final button classification Attack.
+D+D All-Rounder Defensive Dash: 25 base Armor from slot 3, 6f
+grounded retreat at 3*Speed rate, second move classified Defense.
+D+D Heavy Body of Steel: 50 base Armor from slot 4, 5f white flash,
+knockback immunity during second Defense and its counter recovery.
+Direct counter against Attack inflicts 100% STR (30 raw). Still
+vulnerable to Control and Stunned. No immunity after the animation.
+All three use ordinary scaled frame schedule, new held poses from
+existing project sprites, and standard counter/clash rules.
+A+A follows recovery or <=30f after completion; D+D additionally
+branches during active Defense. Must release and press again; holding
+is not a combo. A whiff can qualify; receiving Stunned clears prefix.
+No recursive same-move chain. Both armor buffs grant on activation
+and settle full 10 cost even without an opponent. Cutting Slash
+costs 7.5 on start, 2.5 on connection. Earlier action costs remain.
+Diminishing armor grants remain 0.75 per source, independently.
+Ctrl+D COMBO move IDs 1=Slash, 2=Dash, 3=Steel; count and last persist.
+Existing Head Throw remains unchanged. Other moves, general three-input
+rules, chain/Brutality scaling and Super generation not yet implemented.

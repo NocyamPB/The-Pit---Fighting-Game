@@ -1,0 +1,39 @@
+THE PIT - Prototype move design, 18 December 2026
+Confirmed input costs: medium finisher 10, complex finisher 15, plus
+earlier components; whiff 75%, connection remaining 25%. Recovery-phase
+input branches allowed. Third-input finishers generally uncounterable,
+not guaranteed hits. Existing Head Throw follows its committed grip.
+Full stamina clears Exhausted; positive but not full allows basics only.
+
+ALL-ROUNDER
+Implemented in 03.7B, awaiting validation:
+A A Cutting Slash: stronger strike, brief Stunned even after whiff opener.
+D D Defensive Dash: backdash during second D, base 25 Armor.
+Pending:
+D C Shoulder Bash: forward bash, brief Stunned and knockback; Prone on
+hit if first D countered the opponent.
+D A P Palm Attack: high damage, knockback and stamina drain; Prone on
+hit if initial D blocked/countered.
+A C P Uppercut: high damage and launch after successfully grappling C.
+
+HEAVY
+Implemented in 03.7B, awaiting validation:
+D D Body of Steel: base 50 Armor, white flash, knockback immunity during
+the animation; damaging second D direct counter = 100% Strength raw.
+Already locally validated:
+D C C Head Throw: connected grapple, fresh C after minimum hold delay;
+rearward overhead throw, Stunned and Prone on landing.
+Pending:
+A P Pushing Stance: big knockback; if P counters, +30 base Stunned and
+Prone.
+C P Sweep Kick: low sweep, Prone if C successfully grappled; drain
+target's Stamina equal to Heavy's STR if C or P countered.
+A P P Jump Kick: airborne forward strike, extra damage and knockback;
+Prone and +30 base Stunned on hit if either P countered.
+
+No additional damage coefficients, velocities or stun values for pending
+moves are confirmed. Proposed order: Shoulder Bash/Pushing Stance,
+then grapple-conditional Sweep Kick/Uppercut, then Palm/Jump Kick and
+longest-sequence recognition. Implement shared uncounterable resolution
+before new complex finishers. Chain/Brutality and Super generation are
+separate systems; do not silently introduce their damage into these tests.
