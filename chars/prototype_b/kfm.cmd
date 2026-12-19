@@ -347,3 +347,9 @@ name = "pit_hold_defense"
 command = /b
 time = 1
 buffer.time = 1
+
+[Command]
+name = "pit_hold_power"
+command = /y
+time = 1
+buffer.time = 1

@@ -1,3 +1,25 @@
+THE PIT - 03.7C - COMPLETE FIRST MOVESET / PLAYTEST BUILD
+Install over validated 03.7B.1 (or optional 03.7B.2 checkpoint). Close game,
+back up first, extract ZIP and merge data/ and chars/ in game root. Overwrite
+same-name files, do not replace entire directories. Back up fight.def
+especially if UI was modified locally. Do not overwrite validated online
+02.6.2 backup. Both fighters keep existing folder names and attributes.
+See COMBO_DESIGN.txt for full move list, raw damage and provisional values.
+A/D/C/P refer to Attack/Defense/Control/Power. Costs exclude regeneration.
+HUD: silver Armor, blue/orange Stamina, native Super below, gray pulse
+when Exhausted. 8/s All-Rounder, 6/s Heavy; half while Stunned. See 03.7B.2.
+TEST archive only: C-button fixture (unused engine c, not Control/x) and
+Down+c force near-zero/debt; Z and Down+Z apply Prone/Stunned+Prone. Do not
+commit test build, reinstall 03.7C MAIN after fixture. In Ctrl+D you can
+inspect COMBO PREFIX/WINDOW/MOVE/LAST/COUNT and ROUTE DCTR DBLK CCTR PCTR
+GRIP as well as existing damage, armor, Stamina, timings and status lines.
+Recheck the complete game before committing. Native Super remains dormant.
+Suggested commits, only after PASS:
+    03.7B.2: refine stamina/armor HUD and regeneration
+    03.7C: complete first All-Rounder and Heavy combo movesets
+
+--- Previous development log ---
+
 THE PIT - DEVELOPMENT 03.6A.1 - STAMINA REGENERATION REBALANCE
 Prerequisite: 03.5D validation. This archive is cumulative; includes 03.5D
 throw + new resource ledger. Do not install earlier patch on top except

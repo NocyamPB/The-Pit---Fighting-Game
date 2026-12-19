@@ -1,46 +1,56 @@
-THE PIT - Prototype move design, 18 December 2026
-Confirmed input costs: medium finisher 10, complex finisher 15, plus
-earlier components; whiff 75%, connection remaining 25%. Recovery-phase
-input branches allowed. Third-input finishers generally uncounterable,
-not guaranteed hits. Existing Head Throw follows its committed grip.
-The recovery threshold clears Exhausted; positive below threshold allows basics only.
+THE PIT - 03.7C - full first prototype movesets, 18 December 2026
+CONFIRMED: 03.7B.1 locally passed. New requested HUD feedback and +2 base
+Stamina regen included. The following six moves implement the approved
+routes and effects; exact raw damage, stun and movement figures are
+PROVISIONAL playtest settings. No Brutality, Super generation or
+Might/Defense roll is introduced. All raw values use the existing
+Armor-first/Resistance-on-overflow rules. Prone applies existing rules.
 
 ALL-ROUNDER
-Implemented in 03.7B, awaiting validation:
-A A Cutting Slash: stronger strike, brief Stunned even after whiff opener.
-D D Defensive Dash: backdash during second D, base 25 Armor.
-Pending:
-D C Shoulder Bash: forward bash, brief Stunned and knockback; Prone on
-hit if first D countered the opponent.
-D A P Palm Attack: high damage, knockback and stamina drain; Prone on
-hit if initial D blocked/countered.
-A C P Uppercut: high damage and launch after successfully grappling C.
+1 A A Cutting Slash: existing 125% STR, 12 base Stunned; unchanged.
+2 D D Defensive Dash: existing 25 base Armor, 63 units at SPD5; new sound
+  and white flash. Full cost 14 with successful opener; 13 if whiff.
+4 D C Shoulder Bash: 100% STR (20), forward step, 18f regular/48f counter
+  base Stunned, speed 4 for 12f KB. If initial D countered, knocks Prone
+  on hit. C-category strike, not a grapple. Full cost 14 (13 if D whiffs).
+7 D A P Palm Attack: 300% STR (60), 30f base Stunned, speed 5 KB, 50% STR
+  drain (10), Prone if earlier D blocked Power or countered Attack.
+  Full connected sequence cost 24 (D4 + A5 + finisher15).
+8 A C P Uppercut: 275% STR (55), during successful grapple after 20f
+  and before release; rising launch, 30f base Stunned; full cost 27.
+  Requires a live bound victim; whiffed C cannot enable Uppercut.
 
 HEAVY
-Implemented in 03.7B, awaiting validation:
-D D Body of Steel: base 50 Armor, white flash, knockback immunity during
-the animation; damaging second D direct counter = 100% Strength raw.
-Already locally validated:
-D C C Head Throw: connected grapple, fresh C after minimum hold delay;
-rearward overhead throw, Stunned and Prone on landing.
-Pending:
-A P Pushing Stance: big knockback; if P counters, +30 base Stunned and
-Prone.
-C P Sweep Kick: low sweep, Prone if C successfully grappled; drain
-target's Stamina equal to Heavy's STR if C or P countered.
-A P P Jump Kick: airborne forward strike, extra damage and knockback;
-Prone and +30 base Stunned on hit if either P countered.
+3 D D Body of Steel: validated; 18 finisher / up to 22 total; 50 base Armor,
+  48f base timing, white flash, immune to knockback during its action,
+  real direct D counter deals STR. All prior vulnerability rules unchanged.
+5 A P Pushing Stance: 150% STR (45), 30f base Stunned, speed 6 KB.
+  Direct counter: 78f base Stunned (48+30), Prone. Full cost 15.
+6 C P Sweep Kick: 150% STR (45), 30f normal/48f direct counter base
+  Stunned, low kick, speed 3 KB. Grip branch knocks Prone; drain STR
+  (30) if earlier C was a direct counter or current P directly counters.
+  C whiff can also branch (no guaranteed Prone). Full cost 17.
+D C C Head Throw: previously validated overhead throw, 30 raw, 30/90f
+  Stunned on ground contact, Prone, unchanged 20f minimum fresh press.
+9 A P P Jump Kick: 250% STR (75), airborne advancing kick, speed 6 KB;
+  30f regular base Stunned. Either Power counter => Prone and +30f
+  base Stunned. The uncounterable last P gets nominal counter credit when
+  it hits startup/active Control; prior counter also qualifies. The final
+  descending active pose is explicitly allowed to hit Prone with low
+  overlap, because otherwise the first P knockdown prevents the followup.
+  Hitting already Prone never reissues Prone or Strategy; may apply Stun.
+  Full connected sequence cost 30 (5+10+15).
 
-No additional damage coefficients, velocities or stun values for pending
-moves are confirmed. Proposed order: Shoulder Bash/Pushing Stance,
-then grapple-conditional Sweep Kick/Uppercut, then Palm/Jump Kick and
-longest-sequence recognition. Implement shared uncounterable resolution
-before new complex finishers. Chain/Brutality and Super generation are
-separate systems; do not silently introduce their damage into these tests.
-
-
-03.7B.1 revision: Body of Steel finisher 18, total 22 when opener
-connects (21 if whiff); base total 48f. Defensive Dash 63 units at SPD5.
-Exhaustion ends at max(20,30% maxSTA), capped at maxSTA. While EXH effective
-SPD and AGI ratings are halved and rounded up. Combos unlock at threshold.
-No other planned move changes.
+IMPLEMENTATION: 30-tick post-recovery window; recovery branches; D+D
+also during its active Defense as before. No simultaneous presses to
+force a route. Grip finishers use a fresh P during held state, >=20f
+and before release. Finisher charges 75% entry, 25% on committed hit.
+Heavy C-P after C whiff is legal but not a guaranteed grip move.
+Complex finishers 7/8/9 do not participate in ordinary direct counters;
+two interacting uncounterable strikes clash. Priority applies only
+when active outgoing boxes reach the target. They do not gain
+invulnerability. Head Throw grip resolution stays independent.
+All new sound cues are original synthesized short effects; existing
+sprite frames and geometry are reused/adapted from supplied local assets.
+No online/runtime validation is claimed. Check new state transitions,
+audio, actual timing, hitbox coverage, corner interactions before commit.
