@@ -1,4 +1,4 @@
-# THE PIT - 03.7 Exhaustion (contract version 1)
+# THE PIT - 03.7B.1 Playtest HUD, exhaustion and medium move rebalance (contract version 1)
 # Opt in via [Map] pit_core_version = 1 and [Files] st5 = data/pit/combat.zss.
 # Currently for human-controlled 1v1 characters sharing the Prototype state,
 # timing, animation and local-coordinate contract. NOT a complete move API.
@@ -11,6 +11,32 @@
 # Defensive minimum rate 0.25 protects against malformed data, not canon.
 [Function PitAttributeRate(rating) ret]
 let ret = max(0.25, 1.0 + 0.125 * ($rating - 5));
+
+# Current effective ratings: Exhaustion halves the RATING, not its multiplier.
+[Function PitEffectiveSpeed(targetID) ret]
+let pitBase = (playerID($targetID),const(pit_speed));
+let ret = cond((playerID($targetID),map(pit_exhausted)), max(1, ceil($pitBase / 2.0)), $pitBase);
+
+[Function PitEffectiveAgility(targetID) ret]
+let pitBase = (playerID($targetID),const(pit_agility));
+let ret = cond((playerID($targetID),map(pit_exhausted)), max(1, ceil($pitBase / 2.0)), $pitBase);
+
+[Function PitGroundRate(targetID) ret]
+let pitRating = call PitEffectiveSpeed($targetID);
+let ret = call PitAttributeRate($pitRating);
+
+[Function PitCurrentAgilityRate(targetID) ret]
+let pitRating = call PitEffectiveAgility($targetID);
+let ret = call PitAttributeRate($pitRating);
+
+# Snapshot at accepted action entry, BEFORE its own cost. An action already
+# started must not rewind phases or change its duration when STA crosses a
+# threshold. All geometry, recovery, sound cues and regen use this same rate.
+[Function PitActionRate(targetID) ret]
+let ret = (playerID($targetID),map(pit_action_rate));
+if $ret <= 0 {
+    let ret = call PitCurrentAgilityRate($targetID);
+}
 
 [Function PitScaledFrames(baseFrames, rate, minimum) ret]
 let ret = max($minimum, floor($baseFrames / max(0.25, $rate) + 0.5));
@@ -54,7 +80,7 @@ if stateNo != 9102 && stateNo != 9103 && stateNo != 9111 && stateNo != 9112 && p
         map(pit_turn_seen_side) := cond($pitWorldDx > 0, 1, -1);
     }
     if !map(pit_turn_pending) && map(pit_turn_seen_side) != map(pit_turn_facing_side) {
-        let pitRate = call PitAttributeRate(const(pit_speed));
+        let pitRate = call PitGroundRate(ID);
         let pitDuration = call PitTurnFrames($pitRate);
         if gameTime < map(pit_turn_grace_until) {
             # One bounded interrupt-free grace interval after a completed
@@ -180,6 +206,10 @@ mapSet{map: "pit_knockback_dir"; value: -$pitSide; redirectID: $targetID}
 [Function PitAirRate(rating) ret]
 let ret = max(0.25, 1.0 + cond($rating < 5, 0.05, 0.125) * ($rating - 5));
 
+[Function PitCurrentAirRate(targetID) ret]
+let pitRating = call PitEffectiveSpeed($targetID);
+let ret = call PitAirRate($pitRating);
+
 # PIT 03.4B: voluntary airborne motion only. Native physics A and its
 # landing/collision checks remain enabled. For base upward velocity v < 0,
 # g > 0, the native sampled apex is reached at ceil(-v/g) updates.
@@ -237,14 +267,24 @@ map(pit_air_ticks) := time + 1;
 [Function PitBasicStateAction(state) ret]
 let ret = cond($state = 200 || $state = 9301, 1, cond($state = 1300 || $state = 9302, 2, cond($state = 800 || $state = 9303, 3, cond($state = 240, 4, 0))));
 
+[Function PitComboVariant(targetID, action) ret]
+let pitMove = (playerID($targetID),map(pit_combo_move));
+let ret = cond(($action = 1 && $pitMove = 1) || ($action = 2 && ($pitMove = 2 || $pitMove = 3)), $pitMove, 0);
+
 [Function PitBasicElemCount(action) ret]
 let ret = cond($action = 1, 5, cond($action = 2, 4, cond($action = 3, 6, 7)));
 
-[Function PitBasicBaseEnd(action, elem) ret]
+[Function PitBasicBaseEnd(action, elem, targetID) ret]
 if $action = 1 {
     let ret = cond($elem = 1, 4, cond($elem = 2, 6, cond($elem = 3, 10, cond($elem = 4, 16, 20))));
 } else if $action = 2 {
-    let ret = cond($elem = 1, 4, cond($elem = 2, 20, cond($elem = 3, 25, 28)));
+    let pitVariant = call PitComboVariant($targetID, $action);
+    if $pitVariant = 3 {
+        # 48 base ticks: startup 10, active 24, recovery 9+5.
+        let ret = cond($elem = 1, 10, cond($elem = 2, 34, cond($elem = 3, 43, 48)));
+    } else {
+        let ret = cond($elem = 1, 4, cond($elem = 2, 20, cond($elem = 3, 25, 28)));
+    }
 } else if $action = 3 {
     let ret = cond($elem = 1, 10, cond($elem = 2, 14, cond($elem = 3, 17, cond($elem = 4, 23, cond($elem = 5, 26, 28)))));
 } else if $action = 4 {
@@ -254,24 +294,24 @@ if $action = 1 {
 # Cumulative rounding at half-up, with >=1 tick per original AIR element.
 # This preserves nonempty startup, Pre-Active, active and recovery even
 # for rates above the creation range. All reads use the same boundaries.
-[Function PitBasicBoundary(action, endElem, rate) ret]
+[Function PitBasicBoundary(action, endElem, rate, targetID) ret]
 let ret = 0;
 for i = 1; $endElem; 1 {
-    let pitBase = call PitBasicBaseEnd($action, $i);
+    let pitBase = call PitBasicBaseEnd($action, $i, $targetID);
     let pitRounded = call PitScaledFrames($pitBase, $rate, 1);
     let ret = max($ret + 1, $pitRounded);
 }
 
-[Function PitBasicTotal(action, rate) ret]
+[Function PitBasicTotal(action, rate, targetID) ret]
 let pitN = call PitBasicElemCount($action);
-let ret = call PitBasicBoundary($action, $pitN, $rate);
+let ret = call PitBasicBoundary($action, $pitN, $rate, $targetID);
 
-[Function PitBasicElemAt(action, elapsed, rate) ret]
+[Function PitBasicElemAt(action, elapsed, rate, targetID) ret]
 let pitN = call PitBasicElemCount($action);
 let ret = $pitN;
 let pitEnd = 0;
 for i = 1; $pitN; 1 {
-    let pitBase = call PitBasicBaseEnd($action, $i);
+    let pitBase = call PitBasicBaseEnd($action, $i, $targetID);
     let pitRounded = call PitScaledFrames($pitBase, $rate, 1);
     let pitEnd = max($pitEnd + 1, $pitRounded);
     if $elapsed < $pitEnd {
@@ -280,8 +320,8 @@ for i = 1; $pitN; 1 {
     }
 }
 
-[Function PitBasicPhase(action, elapsed, rate) ret]
-let pitElem = call PitBasicElemAt($action, $elapsed, $rate);
+[Function PitBasicPhase(action, elapsed, rate, targetID) ret]
+let pitElem = call PitBasicElemAt($action, $elapsed, $rate, $targetID);
 let ret = 3;
 if $action = 1 {
     let ret = cond($pitElem <= 2, 1, cond($pitElem = 3, 2, 3));
@@ -291,28 +331,24 @@ if $action = 1 {
     let ret = cond($pitElem = 1, 1, cond($pitElem = 2, 5, cond($pitElem <= 4, 2, 3)));
 }
 
-[Function PitBasicRecoveryOffset(action, rate) ret]
+[Function PitBasicRecoveryOffset(action, rate, targetID) ret]
 let pitLastActive = cond($action = 1, 3, cond($action = 4, 4, 2));
-let ret = call PitBasicBoundary($action, $pitLastActive, $rate);
+let ret = call PitBasicBoundary($action, $pitLastActive, $rate, $targetID);
 
 # Use held poses for nonbaseline rates only. Single indefinite AIR elements
 # cannot advance out of phase between state execution and geometry reads.
 # Sync both fighters from their direct state/time before clsnOverlap;
 # no reliance on the opponent's cached map or positive-state update order.
-[Function PitComboVariant(targetID, action) ret]
-let pitMove = (playerID($targetID),map(pit_combo_move));
-let ret = cond(($action = 1 && $pitMove = 1) || ($action = 2 && ($pitMove = 2 || $pitMove = 3)), $pitMove, 0);
-
 [Function PitSyncBasicPose(targetID, action, elapsed, rate, recovery)]
 let pitCrouched = (playerID($targetID),stateNo) = 9301 || (playerID($targetID),stateNo) = 9302 || (playerID($targetID),stateNo) = 9303 || (playerID($targetID),stateNo) = 9310;
 let pitVariant = call PitComboVariant($targetID, $action);
 if $action > 0 && ($rate != 1 || $pitCrouched || $pitVariant > 0) {
     let pitElapsed = $elapsed;
     if $recovery {
-        let pitOffset = call PitBasicRecoveryOffset($action, $rate);
+        let pitOffset = call PitBasicRecoveryOffset($action, $rate, $targetID);
         let pitElapsed = $elapsed + $pitOffset;
     }
-    let pitElem = call PitBasicElemAt($action, $pitElapsed, $rate);
+    let pitElem = call PitBasicElemAt($action, $pitElapsed, $rate, $targetID);
     let pitPose = cond($pitCrouched, 9400, 9200) + 10 * $action + $pitElem;
     if $pitVariant > 0 && !$pitCrouched {
         let pitPose = 9590 + 10 * $pitVariant + $pitElem;
@@ -328,9 +364,13 @@ if $action > 0 && ($rate != 1 || $pitCrouched || $pitVariant > 0) {
 [Function PitStaminaRound(points) ret]
 let ret = floor($points * 10000 + 0.5) / 10000.0;
 
-# PIT 03.7: Exhaustion is a per-fighter latch, not a movement/stun state.
-# An accepted action may cross zero and still resolve. Regaining a small
-# positive balance unlocks basic actions, but not combos until personal max.
+# PIT 03.7B.1: exhaustion latches at <=0 and clears at 30% of max,
+# at least 20 points. Cap at maximum to support future low-capacity fighters.
+[Function PitExhaustionThreshold(targetID) ret]
+let pitMax = max(0, (playerID($targetID),const(pit_stamina_max)));
+let ret = min($pitMax, max(20, 0.30 * $pitMax));
+
+# Accepted actions can finish even when their cost enters exhaustion.
 [Function PitExhaustionUpdate(targetID)]
 if (playerID($targetID),map(pit_stamina_current)) <= 0 && !(playerID($targetID),map(pit_exhausted)) {
     mapSet{map: "pit_exhausted"; value: 1; redirectID: $targetID}
@@ -339,9 +379,12 @@ if (playerID($targetID),map(pit_stamina_current)) <= 0 && !(playerID($targetID),
     mapSet{map: "pit_dcc_stage"; value: 0; redirectID: $targetID}
     mapSet{map: "pit_combo_prefix"; value: 0; redirectID: $targetID}
     mapSet{map: "pit_combo_until"; value: 0; redirectID: $targetID}
-} else if (playerID($targetID),map(pit_exhausted)) && (playerID($targetID),map(pit_stamina_current)) >= (playerID($targetID),const(pit_stamina_max)) {
-    mapSet{map: "pit_exhausted"; value: 0; redirectID: $targetID}
-    mapAdd{map: "pit_exhaust_recoveries"; value: 1; redirectID: $targetID}
+} else if (playerID($targetID),map(pit_exhausted)) {
+    let pitUnlock = call PitExhaustionThreshold($targetID);
+    if (playerID($targetID),map(pit_stamina_current)) >= $pitUnlock {
+        mapSet{map: "pit_exhausted"; value: 0; redirectID: $targetID}
+        mapAdd{map: "pit_exhaust_recoveries"; value: 1; redirectID: $targetID}
+    }
 }
 
 # Shared future enemy drain API. This is not action spend telemetry.
@@ -357,10 +400,15 @@ if $amount > 0 && playerIDExist($targetID) {
 
 [Function PitStaminaCost(targetID, action) ret]
 let ret = max(0, cond($action = 1, (playerID($targetID),const(pit_sta_cost_attack)), cond($action = 2, (playerID($targetID),const(pit_sta_cost_defense)), cond($action = 3, (playerID($targetID),const(pit_sta_cost_control)), cond($action = 4, (playerID($targetID),const(pit_sta_cost_power)), cond($action = 6, (playerID($targetID),const(pit_sta_cost_medium)), cond($action = 7, (playerID($targetID),const(pit_sta_cost_complex)), (playerID($targetID),const(pit_sta_cost_throw)))))))));
+if $action = 8 {
+    let ret = max(0, (playerID($targetID),const(pit_sta_cost_steel)));
+}
 
 [Function PitStaminaFlush(targetID)]
 let pitAction = (playerID($targetID),map(pit_sta_pending));
 if $pitAction > 0 {
+    let pitEntryRate = call PitCurrentAgilityRate($targetID);
+    mapSet{map: "pit_action_rate"; value: $pitEntryRate; redirectID: $targetID}
     let pitCost = call PitStaminaCost($targetID, $pitAction);
     let pitStart = call PitStaminaRound($pitCost * 0.75);
     let pitCurrent = call PitStaminaRound((playerID($targetID),map(pit_stamina_current)) - $pitStart);
@@ -397,8 +445,8 @@ map(pit_sta_regen_on) := 0;
 let pitAction = call PitBasicStateAction(stateNo);
 let pitPhase = 0;
 if $pitAction > 0 {
-    let pitRate = call PitAttributeRate(const(pit_agility));
-    let pitPhase = call PitBasicPhase($pitAction, time, $pitRate);
+    let pitRate = call PitActionRate(ID);
+    let pitPhase = call PitBasicPhase($pitAction, time, $pitRate, ID);
 }
 let pitPaused = (stateNo = 9102 && time < cond(map(pit_grapple_hold_frames) > 0, map(pit_grapple_hold_frames), 37) - 14) || (stateNo = 9111 && !map(pit_throw_released));
 if !$pitPaused && ($pitAction = 0 || $pitPhase = 3) && hitPauseTime = 0 && gameTime > map(pit_sta_start_tick) && gameTime != map(pit_sta_regen_tick) {
@@ -483,7 +531,7 @@ if map(pit_combo_move) > 0 && stateNo != 200 && stateNo != 1300 && stateNo != 91
 let ret = (playerID($targetID),map(pit_combo_move)) = 3 && ((playerID($targetID),stateNo) = 1300 || ((playerID($targetID),stateNo) = 9100 && (playerID($targetID),map(pit_counter_winner_action)) = 2));
 
 [Function PitBasicEnd(action)]
-let pitRate = call PitAttributeRate(const(pit_agility));
+let pitRate = call PitActionRate(ID);
 if $pitRate = 1 && !map(pit_combo_move) {
     if animTime = 0 {
         call PitComboComplete($action);
@@ -491,7 +539,7 @@ if $pitRate = 1 && !map(pit_combo_move) {
         changeState{value: 0; ctrl: roundState > 1}
     }
 } else {
-    let pitTotal = call PitBasicTotal($action, $pitRate);
+    let pitTotal = call PitBasicTotal($action, $pitRate, ID);
     if time >= $pitTotal {
         call PitComboComplete($action);
         call PitDccDefenseComplete($action);
@@ -505,11 +553,11 @@ if $pitRate = 1 && !map(pit_combo_move) {
 # ALL ratings. The actor returns to crouch if Down remains held, otherwise
 # completes the normal Speed-scaled crouch-to-stand transition.
 [Function PitCrouchEnd(action, recovery)]
-let pitRate = call PitAttributeRate(const(pit_agility));
-let pitTotal = call PitBasicTotal($action, $pitRate);
+let pitRate = call PitActionRate(ID);
+let pitTotal = call PitBasicTotal($action, $pitRate, ID);
 let pitOffset = 0;
 if $recovery {
-    let pitOffset = call PitBasicRecoveryOffset($action, $pitRate);
+    let pitOffset = call PitBasicRecoveryOffset($action, $pitRate, ID);
 }
 if time >= $pitTotal - $pitOffset {
     call PitDccDefenseComplete($action);
@@ -521,7 +569,7 @@ if time >= $pitTotal - $pitOffset {
 # Early counter/neutral recovery starts at the scaled first recovery pose
 # and uses exactly the normal action's remaining recovery duration.
 [Function PitBasicRecoveryEnd(action)]
-let pitRate = call PitAttributeRate(const(pit_agility));
+let pitRate = call PitActionRate(ID);
 if $pitRate = 1 && !map(pit_combo_move) {
     if animTime = 0 {
         call PitComboComplete($action);
@@ -529,8 +577,8 @@ if $pitRate = 1 && !map(pit_combo_move) {
         changeState{value: 0; ctrl: roundState > 1}
     }
 } else {
-    let pitTotal = call PitBasicTotal($action, $pitRate);
-    let pitOffset = call PitBasicRecoveryOffset($action, $pitRate);
+    let pitTotal = call PitBasicTotal($action, $pitRate, ID);
+    let pitOffset = call PitBasicRecoveryOffset($action, $pitRate, ID);
     if time >= $pitTotal - $pitOffset {
         call PitComboComplete($action);
         call PitDccDefenseComplete($action);
@@ -743,9 +791,9 @@ let pitDE = $pitD && !map(pit_combo_d_held);
 map(pit_combo_a_held) := $pitA;
 map(pit_combo_d_held) := $pitD;
 if roundState = 2 && alive && !aiLevelF && !map(pit_exhausted) && map(pit_stamina_current) > 0 && !map(pit_prone) && gameTime >= map(pit_stunned_until) && !map(pit_turn_pending) && stateType = S && stateNo != 12 && map(pit_combo_prefix) > 0 && !map(pit_combo_move) {
-    let pitRate = call PitAttributeRate(const(pit_agility));
+    let pitRate = call PitActionRate(ID);
     let pitPrefix = map(pit_combo_prefix);
-    let pitPhaseNow = call PitBasicPhase($pitPrefix, time, $pitRate);
+    let pitPhaseNow = call PitBasicPhase($pitPrefix, time, $pitRate, ID);
     let pitWindow = (ctrl && map(pit_combo_until) > 0 && gameTime <= map(pit_combo_until)) || (stateNo = 9100 && map(pit_counter_winner_action) = $pitPrefix) || (stateNo = 200 && $pitPrefix = 1 && $pitPhaseNow = 3) || (stateNo = 1300 && $pitPrefix = 2 && ($pitPhaseNow = 2 || $pitPhaseNow = 3));
     let pitMove = 0;
     if $pitWindow {
@@ -766,7 +814,9 @@ if roundState = 2 && alive && !aiLevelF && !map(pit_exhausted) && map(pit_stamin
             map(pit_combo_count) := map(pit_combo_count) + 1;
             map(pit_dcc_stage) := 0;
             map(pit_basic_spent) := 0;
-            map(pit_sta_pending) := 6;
+            let pitDashEntryRate = call PitGroundRate(ID);
+            map(pit_dash_rate) := $pitDashEntryRate;
+            map(pit_sta_pending) := cond($pitMove = 3, 8, 6);
             call PitStaminaFlush(ID);
             # A committed self-buff is a successful connection. Both buffs
             # grant on activation; they pay full cost even without a target.
@@ -776,6 +826,7 @@ if roundState = 2 && alive && !aiLevelF && !map(pit_exhausted) && map(pit_stamin
             } else if $pitMove = 3 {
                 call PitGrantArmor(4, 50);
                 call PitStaminaSettle(ID);
+                map(pit_steel_flash_until) := gameTime + 5;
                 palFx{time: 5; add: 180, 180, 180}
             }
             let ret = 1;
@@ -815,6 +866,52 @@ text{
     removetime: 1;
     layerno: 2;
     hidewithbars: 1;
+}
+
+# HUD matches the validated 1280x720 single-fight layout. Color is baked
+# into original 4x4 bitmap glyphs, not dependent on font tint support.
+[Function PitDrawStaminaHUD()]
+let pitMax = max(1, const(pit_stamina_max));
+let pitSta = map(pit_stamina_current);
+let pitWidth = 431.0 * max(0, min(1, $pitSta / $pitMax));
+let pitLeft = cond(teamSide = 1, 147, 701);
+let pitFillX = cond(teamSide = 1, 578 - $pitWidth, 701);
+let pitUnlock = call PitExhaustionThreshold(ID);
+let pitMarkerX = cond(teamSide = 1, 578 - 431.0 * $pitUnlock / $pitMax, 701 + 431.0 * $pitUnlock / $pitMax);
+if map(pit_exhausted) {
+    # Dark red trough communicates Exhaustion even at zero/negative fill.
+    text{text: "X"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 112; scale: 107.75, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+    if $pitWidth > 0 {
+        text{text: "E"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillX, 112; scale: $pitWidth / 4.0, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+    }
+    text{text: "T"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitMarkerX - 1, 110; scale: 0.5, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
+    text{text: "STA %v/%v | EXHAUSTED"; params: floor($pitSta), const(pit_stamina_max); font: F8; bank: 0; localcoord: 1280, 720; align: cond(teamSide = 1, 1, -1); pos: cond(teamSide = 1, 147, 1132), 134; scale: 0.70, 0.70; color: 255, 185, 95, 256; removetime: 1; layerno: 2; hidewithbars: 1}
+} else {
+    text{text: "B"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 112; scale: 107.75, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+    if $pitWidth > 0 {
+        text{text: "S"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillX, 112; scale: $pitWidth / 4.0, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+    }
+    text{text: "STA %v/%v"; params: floor($pitSta), const(pit_stamina_max); font: F8; bank: 0; localcoord: 1280, 720; align: cond(teamSide = 1, 1, -1); pos: cond(teamSide = 1, 147, 1132), 134; scale: 0.70, 0.70; color: 175, 255, 175, 256; removetime: 1; layerno: 2; hidewithbars: 1}
+}
+
+# Palette feedback is per fighter, simulation-timed, cosmetic only.
+# Committed hit flash > steel flash > slow amber exhaustion pulse.
+# Short reapplication only while active means no lingering tint on recovery.
+[Function PitVisualFeedback()]
+if map(pit_impact_flash) {
+    map(pit_impact_flash_until) := gameTime + 5;
+    map(pit_impact_flash) := 0;
+}
+if roundState = 2 && alive {
+    if gameTime < map(pit_impact_flash_until) {
+        palFx{time: 1; add: 100, 25, 25}
+    } else if gameTime < map(pit_steel_flash_until) {
+        palFx{time: 1; add: 180, 180, 180}
+    } else if map(pit_exhausted) {
+        # 90f triangular pulse; subtle warm/dim tint, never invisibility.
+        let pitPulse = 45 - abs((gameTime % 90) - 45);
+        palFx{time: 1; mul: 256, 256 - floor($pitPulse * 1.4), 256 - floor($pitPulse * 2.5); add: floor($pitPulse * 0.45), floor($pitPulse * 0.12), 0}
+    }
 }
 
 # PIT 02.4D - impact feedback, without hitstop or hit-state changes.
@@ -869,7 +966,7 @@ if $baseFrames > 0 {
 # Do not refresh a current knockdown. Grappling clears prone, not Stunned.
 [Function PitApplyProne(sourceID, targetID, stunBase)]
 if $sourceID != $targetID && playerIDExist($sourceID) && playerIDExist($targetID) && (playerID($targetID),alive) && !(playerID($targetID),map(pit_prone)) && roundState = 2 {
-    let pitRate = call PitAttributeRate((playerID($targetID),const(pit_speed)));
+    let pitRate = call PitGroundRate($targetID);
     let pitDuration = call PitScaledFrames(30, $pitRate, 1);
     mapSet{map: "pit_prone"; value: 1; redirectID: $targetID}
     mapSet{map: "pit_prone_total"; value: $pitDuration; redirectID: $targetID}
@@ -936,7 +1033,7 @@ call PitStun($targetID, $pitBase);
 # global velocity, knockback, grapple movement, or gravity.
 [StateDef 20; type: S; physics: S; sprpriority: 0;]
 
-let pitRate = call PitAttributeRate(const(pit_speed));
+let pitRate = call PitGroundRate(ID);
 if command = "holdback"&& !aiLevelF || aiLevelF && map(AIw) = -1 {
 	velSet{x: const(velocity.walk.back.x) * $pitRate}
 } else if command = "holdfwd" && !aiLevelF || aiLevelF && map(AIw) = 1 {
@@ -954,7 +1051,7 @@ if vel x > 0 {
 
 [StateDef 100; type: S; physics: S; anim: 100; sprpriority: 1;]
 
-let pitRate = call PitAttributeRate(const(pit_speed));
+let pitRate = call PitGroundRate(ID);
 velSet{x: const(velocity.run.fwd.x) * $pitRate}
 
 assertSpecial{flag: nowalk; flag2: noautoturn}
@@ -980,7 +1077,11 @@ if time = 0 {
 if abs(vel x) < const(movement.crouch.friction.threshold) {
     velSet{x: 0}
 }
-let pitRate = call PitAttributeRate(const(pit_speed));
+if time = 0 {
+    let pitEntryRate = call PitGroundRate(ID);
+    map(pit_crouch_rate) := $pitEntryRate;
+}
+let pitRate = max(0.25, map(pit_crouch_rate));
 if $pitRate = 1 {
     if animTime = 0 {
         changeState{value: 11}
@@ -998,7 +1099,11 @@ if $pitRate = 1 {
 
 [StateDef 12; type: S; physics: S; anim: 12;]
 
-let pitRate = call PitAttributeRate(const(pit_speed));
+if time = 0 {
+    let pitEntryRate = call PitGroundRate(ID);
+    map(pit_crouch_rate) := $pitEntryRate;
+}
+let pitRate = max(0.25, map(pit_crouch_rate));
 if $pitRate = 1 {
     if animTime = 0 {
         changeState{value: 0}
@@ -1027,7 +1132,11 @@ if command = "holdback" {
 } else if command = "holdfwd" {
 	sysVar(1) := 1;
 }
-let pitRate = call PitAirRate(const(pit_speed));
+if time = 0 {
+    let pitEntryRate = call PitCurrentAirRate(ID);
+    map(pit_air_rate_locked) := $pitEntryRate;
+}
+let pitRate = max(0.25, map(pit_air_rate_locked));
 let pitStart = call PitScaledFrames(3, $pitRate, 1);
 if ($pitRate = 1 && animTime = 0) || ($pitRate != 1 && time >= $pitStart) {
 	if sysVar(1) = 0 {
@@ -1061,7 +1170,11 @@ if command = "holdback" {
 } else if command = "holdfwd" {
 	sysVar(1) := 1;
 }
-let pitRate = call PitAirRate(const(pit_speed));
+if time = 0 {
+    let pitEntryRate = call PitCurrentAirRate(ID);
+    map(pit_air_rate_locked) := $pitEntryRate;
+}
+let pitRate = max(0.25, map(pit_air_rate_locked));
 let pitStart = call PitScaledFrames(2, $pitRate, 1);
 if time >= $pitStart {
 	if sysVar(1) = 0 {
@@ -1084,7 +1197,7 @@ if time = 0 {
 	changeAnim{value: cond(vel x = 0, 41, ifElse(vel x > 0, 42, 43))}
 }
 if prevStateNo = 40 || prevStateNo = 45 {
-    let pitRate = call PitAirRate(const(pit_speed));
+    let pitRate = max(0.25, map(pit_air_rate_locked));
     let pitBaseY = call PitAirBaseY(cond(prevStateNo = 45, 2, 1));
     if time > 0 && ($pitRate != 1 || const(movement.yaccel) != 0.44) {
         let pitGravity = call PitAirGravity($pitBaseY, $pitRate);
@@ -1100,7 +1213,7 @@ persistent(0) if vel y > const240p(-2) && selfAnimExist(anim + 3) && anim = [41,
 
 let pitRate = 1.0;
 if prevStateNo = 50 || prevStateNo = 105 {
-    let pitRate = call PitAirRate(const(pit_speed));
+    let pitRate = max(0.25, map(pit_air_rate_locked));
 }
 let pitLand = call PitScaledFrames(3, $pitRate, 1);
 if time = 0 {
@@ -1123,7 +1236,11 @@ if ($pitRate = 1 && animTime = 0) || ($pitRate != 1 && time >= $pitLand) {
 
 [StateDef 105; type: A; physics: A; ctrl: 0; anim: 105; sprpriority: 1;]
 
-let pitRate = call PitAirRate(const(pit_speed));
+if time = 0 {
+    let pitEntryRate = call PitCurrentAirRate(ID);
+    map(pit_air_rate_locked) := $pitEntryRate;
+}
+let pitRate = max(0.25, map(pit_air_rate_locked));
 let pitUnlock = call PitScaledFrames(2, $pitRate, 1);
 if time = 0 {
     let pitBaseY = call PitAirBaseY(3);
@@ -1149,7 +1266,7 @@ if vel y > 0 && pos y >= 0 {
 if abs(vel x) < const(movement.stand.friction.threshold) {
 	velSet{x: 0}
 }
-let pitRate = call PitAirRate(const(pit_speed));
+let pitRate = max(0.25, map(pit_air_rate_locked));
 let pitLand = call PitScaledFrames(7, $pitRate, 1);
 let pitDustBase = call PitScaledFrames(2, $pitRate, 1);
 let pitDust = min($pitLand - 1, $pitDustBase);
@@ -1174,10 +1291,14 @@ ctrl: 0; velset: 0, 0; anim: 200; hitdefpersist: 0; sprpriority: 2;]
 if time = 0 {
     map(pit_basic_spent) := 0;
 }
-let pitRate = call PitAttributeRate(const(pit_agility));
+let pitRate = call PitActionRate(ID);
 let pitCue = call PitScaledFrames(1, $pitRate, 0);
 if time = $pitCue {
-    playSnd{value: S 0, 0; channel: 1}
+    if map(pit_combo_move) = 1 {
+        playSnd{value: S 0, 4; channel: 1}
+    } else {
+        playSnd{value: S 0, 0; channel: 1}
+    }
 }
 
 call PitBasicEnd(1);
@@ -1191,12 +1312,18 @@ if time = 0 {
     map(pit_basic_spent) := 0;
 }
 if time = 0 {
-    playSnd{value: S 0, 1; channel: 1}
+    if map(pit_combo_move) = 2 {
+        playSnd{value: S 9700, 0; channel: 1}
+    } else if map(pit_combo_move) = 3 {
+        playSnd{value: S 9700, 1; channel: 1}
+    } else {
+        playSnd{value: S 0, 1; channel: 1}
+    }
 }
-
-if map(pit_combo_move) = 2 && time < 6 {
-    let pitDashRate = call PitAttributeRate(const(pit_speed));
-    posAdd{x: -3 * $pitDashRate}
+# 63 local units at SPD 5 (3.5x old 18), distributed over 12 ticks.
+# Grounded, collision/arena edges still active, no invulnerability.
+if map(pit_combo_move) = 2 && time < 12 {
+    posAdd{x: -5.25 * max(0.25, map(pit_dash_rate))}
 }
 call PitBasicEnd(2);
 
@@ -1219,7 +1346,7 @@ ctrl: 0; velset: 0, 0; anim: 240; hitdefpersist: 0; sprpriority: 2;]
 if time = 0 {
     map(pit_basic_spent) := 0;
 }
-let pitRate = call PitAttributeRate(const(pit_agility));
+let pitRate = call PitActionRate(ID);
 let pitCue = call PitScaledFrames(2, $pitRate, 0);
 if time = $pitCue {
     playSnd{value: S 0, 1; channel: 1}
@@ -1451,7 +1578,7 @@ if !alive || roundState != 2 {
 
 # Aborted lift only; successful throws use their authored recovery.
 [StateDef 9113; type: S; movetype: I; physics: S; ctrl: 0; velset: 0, 0; anim: 9512; hitdefpersist: 0;]
-let pitRate = call PitAttributeRate(const(pit_agility));
+let pitRate = call PitActionRate(ID);
 let pitDuration = call PitScaledFrames(12, $pitRate, 1);
 if !alive || roundState != 2 {
     changeState{value: 0; ctrl: 0}
@@ -1592,6 +1719,7 @@ if !$pitComboAccepted && roundState = 2 && !aiLevelF &&
         call PitComboOpen(cond(stateNo = 11, 0, 1));
         map(pit_dcc_stage) := 0;
         map(pit_sta_pending) := 1;
+        call PitStaminaFlush(ID);
         changeState{value: cond(stateNo = 11, 9301, 200)}
 
     # DEFENSE
@@ -1606,6 +1734,7 @@ if !$pitComboAccepted && roundState = 2 && !aiLevelF &&
             map(pit_dcc_x_ready) := 0;
         }
         map(pit_sta_pending) := 2;
+        call PitStaminaFlush(ID);
         changeState{value: cond(stateNo = 11, 9302, 1300)}
 
     # CONTROL
@@ -1621,6 +1750,7 @@ if !$pitComboAccepted && roundState = 2 && !aiLevelF &&
             map(pit_dcc_stage) := 0;
         }
         map(pit_sta_pending) := 3;
+        call PitStaminaFlush(ID);
         changeState{value: cond(stateNo = 11, 9303, 800)}
 
     # POWER
@@ -1629,6 +1759,7 @@ if !$pitComboAccepted && roundState = 2 && !aiLevelF &&
         call PitComboOpen(0);
         map(pit_dcc_stage) := 0;
         map(pit_sta_pending) := 4;
+        call PitStaminaFlush(ID);
         changeState{value: 240}
     }
 }
@@ -1674,6 +1805,13 @@ if !isHelper && map(pit_core_version) = 1 && (roundState < 2 || !map(pit_resourc
     map(pit_grant_last_actual) := 0;
     map(pit_stamina_current) := const(pit_stamina_max);
     map(pit_exhausted) := 0;
+    map(pit_action_rate) := 0;
+    map(pit_air_rate_locked) := 1;
+    map(pit_crouch_rate) := 1;
+    map(pit_dash_rate) := 1;
+    map(pit_impact_flash_until) := 0;
+    map(pit_steel_flash_until) := 0;
+    map(pit_impact_flash) := 0;
     map(pit_combo_prefix) := 0;
     map(pit_combo_until) := 0;
     map(pit_combo_move) := 0;
@@ -1720,10 +1858,7 @@ if !isHelper && map(pit_core_version) = 1 && roundState < 2 {
 # No directional guard for Pit fighters. Defense is a dedicated action.
 if roundState = 2 && !isHelper {
     assertSpecial{flag: nostandguard; flag2: nocrouchguard; flag3: noairguard}
-    if map(pit_impact_flash) {
-        palFx{time: 5; add: 100, 25, 25}
-        map(pit_impact_flash) := 0;
-    }
+
 }
 
 # PIT 03.6A: settle initiation tickets before any state can be interrupted.
@@ -1779,10 +1914,10 @@ map(pit_action) := 0;
 map(pit_phase) := 0;
 
 let pitTimingAction = call PitBasicStateAction(stateNo);
-let pitOwnRate = call PitAttributeRate(const(pit_agility));
+let pitOwnRate = call PitActionRate(ID);
 if $pitTimingAction > 0 {
     map(pit_action) := $pitTimingAction;
-    let pitTimingPhase = call PitBasicPhase($pitTimingAction, time, $pitOwnRate);
+    let pitTimingPhase = call PitBasicPhase($pitTimingAction, time, $pitOwnRate, ID);
     map(pit_phase) := $pitTimingPhase;
 } else if stateNo = 9100 || stateNo = 9310 {
     map(pit_action) := map(pit_counter_winner_action);
@@ -1819,10 +1954,10 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     map(pit_probe_other_time) := $pitOtherTime;
 
     let pitOtherTimingAction = call PitBasicStateAction($pitOtherState);
-    let pitOtherRate = call PitAttributeRate((p2,const(pit_agility)));
+    let pitOtherRate = call PitActionRate($pitOtherID);
     if $pitOtherTimingAction > 0 {
         map(pit_probe_other_action) := $pitOtherTimingAction;
-        let pitOtherTimingPhase = call PitBasicPhase($pitOtherTimingAction, $pitOtherTime, $pitOtherRate);
+        let pitOtherTimingPhase = call PitBasicPhase($pitOtherTimingAction, $pitOtherTime, $pitOtherRate, $pitOtherID);
         map(pit_probe_other_phase) := $pitOtherTimingPhase;
     } else if $pitOtherState = 9100 || $pitOtherState = 9310 {
         map(pit_probe_other_action) := p2,map(pit_counter_winner_action);
@@ -2217,17 +2352,22 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
 }
 
 # Tick recovery after committed combat state transitions. One gain per
-# simulation tick, never during KO or between rounds. Unlock at personal max.
+# simulation tick, never during KO or between rounds. Unlock at personal recovery threshold.
 if roundState = 2 && !isHelper && map(pit_core_version) = 1 && alive {
     call PitStaminaRegen();
     call PitExhaustionUpdate(ID);
+    call PitVisualFeedback();
 }
 
 # Compact debug display: %v accepts both integers and float32 maps.
 # U = persistent Stunned frames remaining, independent of state.
 # R = victim release count / target / elapsed (separate from the hold).
 let pitLockLeft = max(0, map(pit_stunned_until) - gameTime);
+let pitUnlockDbg = call PitExhaustionThreshold(ID);
+let pitEffSpeedDbg = call PitEffectiveSpeed(ID);
+let pitEffAgilityDbg = call PitEffectiveAgility(ID);
 displayToClipboard{text: "EXH %v (%v/%v) | STA %v/%v | PAID %v/%v SET %v | SPENT %v GAIN %v | REGEN %v RATE %v/s"; params: map(pit_exhausted), map(pit_exhaust_entries), map(pit_exhaust_recoveries), map(pit_stamina_current), const(pit_stamina_max), map(pit_sta_paid), map(pit_sta_cost), map(pit_sta_settled), map(pit_sta_total_spent), map(pit_sta_total_regen), map(pit_sta_regen_on), const(pit_sta_regen_base) * (1.0 + 0.125 * (const(pit_vitality) - 5)) * cond(gameTime < map(pit_stunned_until), 0.5, 1.0)}
+appendToClipboard{text: "\nRECOVER %v | EFF SPD %v AGI %v | ACTION RATE %v"; params: $pitUnlockDbg, $pitEffSpeedDbg, $pitEffAgilityDbg, map(pit_action_rate)}
 appendToClipboard{text: "\nCOMBO PREFIX %v | WINDOW %v | MOVE %v | LAST %v | COUNT %v"; params: map(pit_combo_prefix), max(0, map(pit_combo_until) - gameTime), map(pit_combo_move), map(pit_combo_last), map(pit_combo_count)}
 appendToClipboard{text: "\nPIT %v/%v t=%v | OPP %v/%v t=%v | W=%v G=%v C=%v N=%v | NEU %v/%v/%v | H %v/%v | STN=%v R=%v/%v/%v"; params: map(pit_action), map(pit_phase), time, map(pit_probe_other_action), map(pit_probe_other_phase), map(pit_probe_other_time), map(pit_probe_relation), map(pit_probe_geometry), map(pit_probe_candidate), map(pit_probe_count), map(pit_neutral_count), map(pit_neutral_last_pair), map(pit_neutral_last_damage), map(pit_basic_hits), map(pit_basic_last_damage), $pitLockLeft, map(pit_release_count), map(pit_release_frames), map(pit_release_elapsed)}
 appendToClipboard{text: " | LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL %v/%v/%v D=%v CP=%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_relation), map(pit_probe_last_geometry), map(pit_counter_wins), map(pit_counter_losses), map(pit_counter_last_winner), map(pit_counter_last_loser), map(pit_clash_count), map(pit_clash_last_action), map(pit_clash_last_delta), map(pit_clash_last_candidate_delta), map(pit_counter_last_phase)}
@@ -2240,24 +2380,24 @@ if !isHelper && map(pit_core_version) = 1 {
     appendToClipboard{text: "\nAG SRC %v | BASE %v | FACTOR %v | GAIN %v"; params: map(pit_grant_last_source), map(pit_grant_last_base), map(pit_grant_last_factor), map(pit_grant_last_actual)}
     appendToClipboard{text: "\nATTR STR %v MGT %v BRU %v RES %v DEF %v"; params: const(pit_strength), const(pit_might), const(pit_brutality_pct), const(pit_resistance_pct), const(pit_defense)}
     appendToClipboard{text: " | SPD %v AGI %v VIT %v CON %v | BL %v RNT %v STG %v"; params: const(pit_speed), const(pit_agility), const(pit_vitality), const(pit_constitution), const(pit_bloodlust_pct), const(pit_resentment_pct), const(pit_strategy_pct)}
-    let pitDebugRate = call PitAttributeRate(const(pit_speed));
+    let pitDebugRate = call PitGroundRate(ID);
     let pitDebugCrouch = call PitScaledFrames(4, $pitDebugRate, 2);
     appendToClipboard{text: "\nMOV RATE %v | F/B/R %v/%v/%v | VX %v | CR %vf"; params: $pitDebugRate, const(velocity.walk.fwd.x) * $pitDebugRate, const(velocity.walk.back.x) * $pitDebugRate, const(velocity.run.fwd.x) * $pitDebugRate, vel x, $pitDebugCrouch}
-    let pitDebugAirRate = call PitAirRate(const(pit_speed));
+    let pitDebugAirRate = call PitCurrentAirRate(ID);
     appendToClipboard{text: "\nAIR RATE %v | K %v | T %v | MAXH %v | RISE %v | Y %v | LAND %v"; params: $pitDebugAirRate, map(pit_air_kind), map(pit_air_ticks), map(pit_air_peak), max(0, map(pit_air_peak) + map(pit_air_y0)), pos y, map(pit_air_landed)}
-    let pitDbgAgi = call PitAttributeRate(const(pit_agility));
+    let pitDbgAgi = call PitActionRate(ID);
     let pitDbgAction = map(pit_action);
     let pitDbgTotal = 0;
     let pitDbgRecovery = 0;
     let pitDbgElem = 0;
     if $pitDbgAction > 0 {
-        let pitDbgTotal = call PitBasicTotal($pitDbgAction, $pitDbgAgi);
-        let pitDbgOffset = call PitBasicRecoveryOffset($pitDbgAction, $pitDbgAgi);
+        let pitDbgTotal = call PitBasicTotal($pitDbgAction, $pitDbgAgi, ID);
+        let pitDbgOffset = call PitBasicRecoveryOffset($pitDbgAction, $pitDbgAgi, ID);
         let pitDbgRecovery = $pitDbgTotal - $pitDbgOffset;
         if stateNo = 9100 || stateNo = 9104 || stateNo = 9310 {
-            let pitDbgElem = call PitBasicElemAt($pitDbgAction, time + $pitDbgOffset, $pitDbgAgi);
+            let pitDbgElem = call PitBasicElemAt($pitDbgAction, time + $pitDbgOffset, $pitDbgAgi, ID);
         } else if $pitTimingAction > 0 {
-            let pitDbgElem = call PitBasicElemAt($pitDbgAction, time, $pitDbgAgi);
+            let pitDbgElem = call PitBasicElemAt($pitDbgAction, time, $pitDbgAgi, ID);
         }
     }
     appendToClipboard{text: "\nAGI RATE %v | ACT %v PH %v | T %v E %v | TOTAL %v REC %v | ANIM %v"; params: $pitDbgAgi, $pitDbgAction, map(pit_phase), time, $pitDbgElem, $pitDbgTotal, $pitDbgRecovery, anim}
@@ -2282,4 +2422,5 @@ if !isHelper && map(pit_core_version) = 1 {
 # live round or KO, and hide with the native bars. Purely cosmetic.
 if !isHelper && map(pit_core_version) = 1 && map(pit_resources_initialized) && roundState >= 1 && roundState <= 3 && numEnemy = 1 && numPartner = 0 && (teamSide = 1 || teamSide = 2) {
     call PitDrawArmorHUD();
+    call PitDrawStaminaHUD();
 }

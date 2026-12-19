@@ -1671,3 +1671,34 @@ Diminishing armor grants remain 0.75 per source, independently.
 Ctrl+D COMBO move IDs 1=Slash, 2=Dash, 3=Steel; count and last persist.
 Existing Head Throw remains unchanged. Other moves, general three-input
 rules, chain/Brutality scaling and Super generation not yet implemented.
+
+
+DEVELOPMENT 03.7B.1 - STAMINA HUD & PLAYTEST REBALANCE
+Overrides previous 03.7/03.7B notes:
+- EXH begins at STA <=0. Clears at min(maxSTA, max(20, maxSTA*0.30)).
+  All-Rounder 22.5; Heavy 20. Basic actions available when STA >0;
+  combo finishers stay locked until EXH clears. Negative debt unchanged.
+- EXH effective SPD and AGI = ceil(configured rating/2), min 1.
+  All-Rounder 3/3; Heavy 1/2. Apply existing rate curves (NOT half velocity).
+  Ground walk/run responds live. Turn, crouch transition, voluntary air
+  trajectory, Prone timer and accepted action timing snapshot at entry;
+  action snapshot before its own cost, never rewind active/recovery.
+  Constitution, Vitality, raw damage, fixed involuntary displacement and
+  existing synchronized grapple/Head Throw timings are unchanged.
+- Stamina HUD below native power bars, mirrored fill, dark trough/green
+  normally, red trough/amber during EXH, recovery threshold marker, label.
+  Uses font10's original armor_bar font expanded by five glyphs.
+  No new fight.def replacement: install only over validated 03.3B+ motif.
+  Pulse amber while EXH, with white steel and red impact priority.
+- Defensive Dash: 12 grounded ticks at 5.25*ground rate local units,
+  63 at base Speed5 (old 18, 3.5x), original synthesized dodge sound.
+- Slash cue existing supplied heavy strike sound S0,4.
+- Body of Steel: 18-point finisher plus initial Defense 4 (22 total;
+  if opener whiffs, 3+18=21). Ticket 8. Armor still grants 50 base
+  on activation, with same diminishing returns and full cost.
+  TIMING base startup 10, active 24, recovery 14 = 48 (old 28).
+  Heavy AGI3 = 13 + 32 + 19 = 64 ticks without interruption.
+  Uses original synthesized metallic reinforcement sound; existing
+  white flash and knockback immunity preserved.
+- Replacement kfm.snd files preserve all samples from supplied source
+  SND bank and add one new sound each. Back up if manually customized.

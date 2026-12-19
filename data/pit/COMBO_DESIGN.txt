@@ -3,7 +3,7 @@ Confirmed input costs: medium finisher 10, complex finisher 15, plus
 earlier components; whiff 75%, connection remaining 25%. Recovery-phase
 input branches allowed. Third-input finishers generally uncounterable,
 not guaranteed hits. Existing Head Throw follows its committed grip.
-Full stamina clears Exhausted; positive but not full allows basics only.
+The recovery threshold clears Exhausted; positive below threshold allows basics only.
 
 ALL-ROUNDER
 Implemented in 03.7B, awaiting validation:
@@ -37,3 +37,10 @@ then grapple-conditional Sweep Kick/Uppercut, then Palm/Jump Kick and
 longest-sequence recognition. Implement shared uncounterable resolution
 before new complex finishers. Chain/Brutality and Super generation are
 separate systems; do not silently introduce their damage into these tests.
+
+
+03.7B.1 revision: Body of Steel finisher 18, total 22 when opener
+connects (21 if whiff); base total 48f. Defensive Dash 63 units at SPD5.
+Exhaustion ends at max(20,30% maxSTA), capped at maxSTA. While EXH effective
+SPD and AGI ratings are halved and rounded up. Combos unlock at threshold.
+No other planned move changes.

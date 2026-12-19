@@ -100,6 +100,7 @@ down.friction.threshold = .05         ;If the player's speed drops below this th
 [Constants]
 pit_combo_style = 2 ; 1 All-Rounder, 2 Heavy
 pit_sta_cost_medium = 10
+pit_sta_cost_steel = 18 ; Body of Steel finisher, 22 with successful D opener
 pit_sta_cost_complex = 15
 ; PIT 03.5C - character-specific first throw route
 pit_dcc_enabled = 1
