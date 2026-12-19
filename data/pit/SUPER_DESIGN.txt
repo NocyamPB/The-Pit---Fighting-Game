@@ -13,31 +13,40 @@ ACTIVE IN 03.8A.1:
 - Credit each real committed damage transaction once, even if lethal.
   Neutral trades have two legitimate transactions; no overkill credit.
 - Cap each independent fighter's store. Internal integer units are
-  1/10000 point, half-up at the unit boundary. Whole-point HUD floors
-  the display; Ctrl+D exposes exact units and fractional earned amounts.
+  1/10000 point, half-up at the unit boundary. The player HUD shows fill only; Ctrl+D exposes exact units, fractional
+  earned amounts, and completed-node count.
   Native engine Power is not our gameplay ledger; no native Power spending
   or generation is routed into Super.
 - Existing planned reset: new match empty, preserve between rounds.
   Round-start Armor and Health restoration do not generate Super.
-- Gold segmented Super bar below Stamina. Replaces the native powerbar
-  position in the bundled single-fight motif. Stock fighters and team
-  modes are not supported by The Pit's custom HUD.
+- 03.8A.1b HUD: 18px tall framed gold nodes on a dedicated row below
+  round-win icons and fighter names. Only complete 100-point nodes glow
+  (120-tick cycle); label SUPER but no numerical overlay. Native powerbar
+  stays hidden; stock fighters and team modes are not supported.
 - Super only accumulates. Spending/enhancement/ultimates remain deferred.
 
-APPROVED RULES FOR 03.8A.2 (NOT ACTIVE YET):
+ACTIVE IN 03.8A.2:
 - Successful block/direct counter: prevented raw move damage, including
   eventual Brutality/enhancements, before Armor/Resistance; if defensive
   move, opponent's Strength. Multiply by Strategy% / 100, once per event.
 - Prone entry: inflictor's STR * Strategy% / 100 once per actual entry.
 - Exhausted OR Dazed enemy: ordinary attacker receives 100% of actual
   Armor/HP loss * Bloodlust% + 50% * actual loss * Strategy%.
-  Resentment continues at ordinary weighting. Proposed non-stacking
-  interpretation when both statuses present (same vulnerability bonus).
+  Resentment continues at ordinary weighting. Non-stacking when both statuses present (same vulnerability bonus).
+  Vulnerability is checked before the current hit's drain/reaction.
 - Enemy Stamina drain: actual positive Stamina removed * Strategy%; do
   not reward debt or self-costs. Existing drain behavior unchanged.
 - Armor grant: 50% of actual post-diminishing Armor grant * Strategy%.
 - Separate legitimate rewards stack; never duplicate the same event.
-- Dazed itself is not implemented; link to the same rule once available.
+- Dazed itself is not implemented; reserved per-fighter map pit_dazed_until
+  (absolute gameTime expiry, default zero) connects the future status.
+- Strategy diagnostics: accumulated credited points (STG), latest reason
+  WHY 1=prevention, 2=Prone entry, 3=vulnerability, 4=drain, 5=Armor;
+  PAID actual credited and REQ requested before cap. Accumulated category
+  totals include only actually credited points. Damage credit order is
+  Bloodlust, Resentment, then vulnerable Strategy; counter prevention
+  precedes hit damage, drain and any later landing credit. At cap all
+  rewards are limited individually to the remaining capacity.
 
 APPROVED FOR FUTURE MECHANICS:
 - Burning vs Armor: actual Armor damage * (0.25 * Bloodlust +

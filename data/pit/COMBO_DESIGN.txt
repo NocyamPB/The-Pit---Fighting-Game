@@ -1,3 +1,7 @@
+03.8A.2: Strategy rewards active for blocks/counters, Prone entry, vulnerable
+damage, actual enemy stamina drains and actual Armor grants. See SUPER_DESIGN.
+No changes to combo inputs, damage, costs, timings or reactions.
+
 03.8A.1: Ordinary Bloodlust and Resentment are active (both half on Armor).
 All move values unchanged. See SUPER_DESIGN.txt for active/deferred reward rules.
 

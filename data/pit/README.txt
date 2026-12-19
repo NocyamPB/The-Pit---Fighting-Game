@@ -1,3 +1,88 @@
+THE PIT - 03.8A.2 MAIN - STRATEGY GENERATION
+Prerequisite: 03.8A.1 MAIN, preferably validate/commit 03.8A.1b HUD first.
+Close engine. Back up. Merge data/ into the game root and replace named
+files (do not replace/delete entire directories). Cumulative HUD fixes
+included. Both online peers must install the same MAIN. Never use TEST
+online or commit fixture files. Character stats and native motif unchanged.
+
+VALIDATION - Ctrl+D: SUPER points/cap, NODES, BL, RNT and STG.
+WHY 1 prevention, 2 Prone, 3 vulnerable, 4 drain, 5 Armor.
+PAID = actually credited; REQ = requested before Super cap, both for
+latest Strategy event. Each number below is an increment, not match total.
+Start fresh or below cap; isolate listed event from other rewards.
+
+A. HUD AND BASIC GENERATION
+[ ] Load both fighters, A capacity 400, Heavy 300; empty nodes.
+[ ] Bars clear names/win icons incl. at least one round won, thick framed,
+    SUPER only; complete nodes glow, partial stays gold, both sides.
+[ ] Ordinary A mirror Attack: attacker BL+10, recipient RNT+10, STG+0.
+[ ] Ordinary A->Heavy Attack (100 Armor): BL+5, Heavy RNT+10, STG+0.
+[ ] Heavy->A Attack: BL+7.5, RNT+15, STG+0.
+
+B. PREVENTION (successful committed branch only)
+[ ] A Defense counters Heavy Attack: A STG+15; no damage reward.
+[ ] A Defense blocks Heavy Power: A STG+30, no damage reward, as prior.
+[ ] A Attack counters Heavy Power: A STG+30; if Heavy has sufficient
+    Armor, A BL+5, Heavy RNT+10, A total +35; no duplicate.
+[ ] Heavy Control counters A Defense: Heavy STG+10 plus BL+3.75 for
+    15 HP damage; A RNT+7.5. Defense uses defeated fighter STR.
+[ ] A Power counters Heavy Control: A STG+7.5 plus BL+10 for 40 Armor
+    damage; Heavy RNT+20. Repeat Pre-Active interception.
+[ ] Reverse P1/P2. Whiffs and standing same-action clashes earn no STG.
+[ ] Combo counters use their actual raw variant damage, not basic raw
+    damage. A Body of Steel counter victim still counts as Defense.
+    No prevention award from ordinary or neutral Attack/Control trade.
+
+C. REAL STRATEGY EVENTS
+[ ] A Defensive Dash: first 25 Armor, STG+6.25; second 19 Armor,
+    STG+4.75 (same-slot diminishing). If a real block occurs, add that
+    separately. Heavy Body of Steel: 50 ->12.5; 38 ->9.5.
+[ ] No starting Armor/HP, Stamina costs, jumps or regeneration award STG.
+[ ] Living opponent actually lands Prone: A +10 or Heavy +15, once.
+    Uppercut, sweep, bash, throw and air counter as applicable; reward
+    occurs on actual entry, not launch. Rehit/refresh Prone no new entry.
+[ ] Actual stamina drain from Palm/Sweep awards half of positive STA
+    removed (each prototype STG50). No credit for negative debt.
+[ ] A hits Exhausted A for 20 HP: BL+10, STG+5, victim RNT+10.
+[ ] A hits Exhausted Heavy for 20 Armor: BL+10, STG+5, victim RNT+10.
+[ ] Heavy hits Exhausted A for 30 HP: BL+7.5, STG+7.5, victim RNT+15.
+[ ] When target recovers from Exhaustion, ordinary BL formula returns.
+    A hit that itself creates Exhaustion by drain does not retroactively
+    earn vulnerable damage reward. Dazed runtime deferred.
+[ ] Cap applies to all rewards, no overflow. New round preserves pools
+    and category totals, resets latest-event fields; new match clears.
+
+D. REGRESSION / NETWORK
+[ ] All 16 standing interactions, both directions, air counter, crouch,
+    combos including Head Throw and Uppercut, Prone and knockback,
+    Exhaustion, stamina debt and armor diminishing unchanged.
+[ ] No duplicates from sustained action, repeated contact, neutral trade,
+    lethal hits or simultaneous lethal hits. No stuck characters.
+[ ] Run 2+ local matches, then identical MAIN online with both player
+    roles; compare point totals, winning icons, round carry-over.
+[ ] Restore MAIN after TEST; Z/c fixture actions disappear.
+Static source, archive and formula checks only; editor/engine runtime
+and multiplayer still require your validation. Burning, Dazed itself,
+healing abilities, Super spending and other attributes remain future work.
+
+--- Previous development log (historical; current rules override) ---
+THE PIT - 03.8A.1b - SUPER HUD REFINEMENT
+Install over validated 03.8A.1 MAIN. Close engine; back up; merge data/
+into game root and replace named files. No character files changed.
+- Super frame baseline y=190 (1280x720); previous row y=130 collided with
+  native WinIcon y=120 and Name y=145. Neither native element changed.
+- Framed 18px nodes, gold partial fill, complete nodes pulse brighter
+  through six shades in a 120-tick loop. Label SUPER only. Both sides
+  fill from center outward. Exact points/nodes live at the end of Ctrl+D.
+- Validate empty, partial, exactly 100, multiple completed and full
+  capacity, both sides, reverse fighter order, round wins incl. icons,
+  long name, different resolutions, hide bars and fresh match.
+- No changes to gameplay, resource math or characters. Repeat ordinary
+  Bloodlust/Resentment gain and a round transition to confirm.
+- Both peers need the same MAIN version; static checks only, runtime
+  and online validation remain local.
+
+--- Previous development log (historical) ---
 THE PIT - 03.8A.1 - SUPERNODE / BLOODLUST / RESENTMENT
 Prerequisite: online-tested 03.7C.2 MAIN, exact 146-file baseline supplied
 19 Dec 2026. Close engine, back up folder, merge this archive's data/
