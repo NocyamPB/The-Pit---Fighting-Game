@@ -1569,7 +1569,7 @@ p2.scalefill = 1
 ;-----------------------------------------------------------
 [Powerbar]
 ;Player 1
-p1.pos    = 568,128
+p1.pos    = -10000,-10000 ; Pit uses its own segmented Super HUD
 p1.bg0.spr = 40,0
 p1.bg0.offset = 0,3
 p1.bg1.spr = 41,0
@@ -1695,7 +1695,7 @@ p1.counter.font = 4, 0, 0
 p1.levelbars = 1             
 
 ;Player 2
-p2.pos    = 712,128
+p2.pos    = -10000,-10000 ; Pit uses its own segmented Super HUD
 p2.bg0.spr = 40,0
 p2.bg0.offset = 0,3
 p2.bg0.facing = -1

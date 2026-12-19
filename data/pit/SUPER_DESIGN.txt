@@ -1,0 +1,50 @@
+THE PIT - SUPER GENERATION DESIGN (03.8A, 19 Dec 2026)
+Authority: latest designer approvals; supersedes older SUP-03/50-point nodes
+and no-Resentment-from-Armor statements in Rules v1.4/Handover r6.
+No changes to movement, damage, timing, Armor or Stamina balance.
+
+ACTIVE IN 03.8A.1:
+- Each node is 100 points. Capacity: 2-5 nodes = 200-500 points.
+  All-Rounder 400 (4), Heavy 300 (3), future Logan 400 (4).
+- Ordinary attacker's Bloodlust = (actual HP lost + 0.5 * actual Armor
+  lost) * Bloodlust% / 100.
+- Defender's Resentment = (actual HP lost + 0.5 * actual Armor lost)
+  * Resentment% / 100. This includes Armor damage, per designer revision.
+- Credit each real committed damage transaction once, even if lethal.
+  Neutral trades have two legitimate transactions; no overkill credit.
+- Cap each independent fighter's store. Internal integer units are
+  1/10000 point, half-up at the unit boundary. Whole-point HUD floors
+  the display; Ctrl+D exposes exact units and fractional earned amounts.
+  Native engine Power is not our gameplay ledger; no native Power spending
+  or generation is routed into Super.
+- Existing planned reset: new match empty, preserve between rounds.
+  Round-start Armor and Health restoration do not generate Super.
+- Gold segmented Super bar below Stamina. Replaces the native powerbar
+  position in the bundled single-fight motif. Stock fighters and team
+  modes are not supported by The Pit's custom HUD.
+- Super only accumulates. Spending/enhancement/ultimates remain deferred.
+
+APPROVED RULES FOR 03.8A.2 (NOT ACTIVE YET):
+- Successful block/direct counter: prevented raw move damage, including
+  eventual Brutality/enhancements, before Armor/Resistance; if defensive
+  move, opponent's Strength. Multiply by Strategy% / 100, once per event.
+- Prone entry: inflictor's STR * Strategy% / 100 once per actual entry.
+- Exhausted OR Dazed enemy: ordinary attacker receives 100% of actual
+  Armor/HP loss * Bloodlust% + 50% * actual loss * Strategy%.
+  Resentment continues at ordinary weighting. Proposed non-stacking
+  interpretation when both statuses present (same vulnerability bonus).
+- Enemy Stamina drain: actual positive Stamina removed * Strategy%; do
+  not reward debt or self-costs. Existing drain behavior unchanged.
+- Armor grant: 50% of actual post-diminishing Armor grant * Strategy%.
+- Separate legitimate rewards stack; never duplicate the same event.
+- Dazed itself is not implemented; link to the same rule once available.
+
+APPROVED FOR FUTURE MECHANICS:
+- Burning vs Armor: actual Armor damage * (0.25 * Bloodlust +
+  0.75 * Strategy), percentages as decimal multipliers; replaces prior
+  half-reward base. If Exhausted/Dazed, add 0.5 * Strategy * actual
+  Armor damage to Burning formula, without a separate ordinary BL award.
+- Health restored: actual Health gained * Strategy, not overheal,
+  round reset, or other automatic restoration.
+- Enhanced action spends 100 Super. Ultimates require at least 200;
+  spending rules and generation suppression for enhanced actions deferred.

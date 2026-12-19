@@ -1,3 +1,60 @@
+03.8A.1: Ordinary Bloodlust and Resentment are active (both half on Armor).
+All move values unchanged. See SUPER_DESIGN.txt for active/deferred reward rules.
+
+THE PIT 03.7C.2 - UPPERCUT LANDING AND MULTIPLAYER RECOVERY
+
+Confirmed: All-Rounder's A-C-P Uppercut launches as before, then applies
+Prone ON LANDING, without applying additional Stunned frames. Existing
+Stunned from other hits is preserved. Uses the existing Speed-based Prone
+timer and crouched recovery. Damage and Stamina commit at the original hit,
+never again on landing. A living target landing receives the usual Strategy
+credit once (10 for All-Rounder); Super remains dormant. No other move,
+damage rule, resource rule, art asset or timing has been rebalanced.
+
+Main archive: install over 03.7C.1a MAIN by merging data/ and chars/.
+Full synchronization archive: contains complete reconstructed data/ and
+chars/ from the original supplied baseline and cumulative MAIN overlays,
+including the two character state files from 03.4C that were omitted
+from later overlay packages. Install into a separate working copy of
+the same stable v1.0.0 engine. Back up and replace data/ and chars/ there
+to avoid stale files; do not overwrite the original/validated backup.
+It is NOT a complete standalone game: engine, stages, screenpack
+dependencies outside data/chars, sound, external scripts, etc. must be
+from the SAME working installation. If you have made independent edits
+since the supplied baseline, preserve them in your original folder.
+No TEST fixtures in these archives.
+
+Troubleshooting sequence:
+1. Both start the synchronized game in offline Versus, same stage, each
+   matchup and reversed positions. If friend cannot play offline, stop
+   online tests. Test a separate clean unmodified v1.0.0 extraction.
+2. Back up local save/ (rename to save_backup; do not delete) and allow
+   Ikemen to regenerate settings if the fresh game fails only on that PC.
+   Reconfigure controls as needed. If a clean unmodified copy also fails,
+   capture exact failure, Windows Reliability Monitor/Application event
+   error, and console output if available. Do not disable antivirus.
+3. Only when both can play offline, test Network Versus (same stage,
+   normal single fights). Ensure both select the same Netcode setting,
+   first Delay-based if available. Then test Rollback separately; swap
+   host if needed. Do not change combat code or network forwarding
+   blindly: successful character select does not prove match transport.
+4. Compare full-folder content and exe hashes if behavior differs.
+   The full snapshot contains a SHA256 manifest of supplied data/chars.
+5. Keep separate 02.6.2 validated build; if synchronized current build
+   fails online with both working offline, test the exact older build on
+   both PCs to determine whether failure is specific to current code.
+
+Validation: A-C-P successful grip; launch remains 36 ticks; Prone starts
+only on ground impact; no new Stunned; normal get-up/crouch; Heavy's
+Speed governs his recovery (48f unexhausted, vs All-Rounder's 30f).
+No duplicate HP/Armor loss or Stamina charge on landing. Repeat in both
+P1/P2 positions, near corners, mirror match, KO hit and next round;
+no stuck states or duplicate Strategy. Recheck Head Throw, Shoulder,
+Palm, Sweep, Jump Kick, airborne counters, movement, HUD, Exhaustion.
+Online validation remains pending until both PCs pass. No engine
+runtime available here; archive and source checks only.
+
+--- Previous development log ---
 THE PIT DEVELOPMENT 03.7C.1 - JUMP, KNOCKDOWN AND COMBO REFINEMENT
 Install over 03.7C. Both fighters retain attributes, starting pools, prior
 HUD colors, resource math and existing combat wheel. All files cumulative.
@@ -37,7 +94,7 @@ CONFIRMED DESIGN CHANGES (18 Dec 2026):
   Additional eligible contacts do not reset the fall or duplicate credit.
   Existing Head Throw landing transaction unchanged.
 * Uppercut explicit 36-tick arc, approximately 84 units peak plus
-  starting lift; selected rise and fall poses. No Prone by default.
+  starting lift; selected rise and fall poses. Prone on landing; no new Stunned.
 * Pushing Stance: 46 base frames retained, 16f anticipation/pre-active,
   snaps open at frame16, 10f active and 20f recovery. New original sharp
   metallic strike/guard sound at opening. Route A+P remains standalone.
@@ -87,7 +144,8 @@ ALL-ROUNDER
   drain (10), Prone if earlier D blocked Power or countered Attack.
   Full connected sequence cost 24 (D4 + A5 + finisher15).
 8 A C P Uppercut: 275% STR (55), during successful grapple after 20f
-  and before release; rising launch, 30f base Stunned; full cost 27.
+  and before release; rising launch, Prone on landing with no additional
+  Stunned; full cost 27.
   Requires a live bound victim; whiffed C cannot enable Uppercut.
 
 HEAVY

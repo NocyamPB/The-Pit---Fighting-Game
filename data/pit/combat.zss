@@ -698,6 +698,54 @@ if $pitOverflow > 0 {
     let ret = max(1, floor(($pitDamageNumerator + 5000) / 10000.0));
 }
 
+# PIT 03.8A.1: one authoritative Super ledger per root fighter.
+# Units = 1/10000 of a point; round half up per reward, not to whole points.
+# An ordinary node is exactly 100 points. At the documented maximum
+# (500), units remain exactly representable even in float32 player maps.
+# Call ONLY at committed reward sites. Do not require alive here: a lethal
+# damage transaction or the second leg of a simultaneous lethal trade
+# still earns the real damage reward. The resolver already owns eligibility.
+# Reward kind: 1 Bloodlust, 2 Resentment, 3 reserved for Strategy.
+[Function PitSuperAward(targetID, points, kind)]
+if $points > 0 && playerIDExist($targetID) && (playerID($targetID),map(pit_core_version)) = 1 {
+    let pitCap = floor(max(0, (playerID($targetID),const(pit_super_max))) * 10000 + 0.5);
+    let pitBefore = min($pitCap, max(0, (playerID($targetID),map(pit_super_units))));
+    let pitRequested = max(0, floor($points * 10000 + 0.5));
+    let pitGain = min($pitRequested, $pitCap - $pitBefore);
+    if $targetID = ID {
+        map(pit_super_units) := $pitBefore + $pitGain;
+        map(pit_super_last_units) := $pitGain;
+        map(pit_super_last_requested_units) := $pitRequested;
+        map(pit_super_last_kind) := $kind;
+        if $kind = 1 {
+            map(pit_super_bl_units) := map(pit_super_bl_units) + $pitGain;
+        } else if $kind = 2 {
+            map(pit_super_rnt_units) := map(pit_super_rnt_units) + $pitGain;
+        }
+    } else {
+        mapSet{map: "pit_super_units"; value: $pitBefore + $pitGain; redirectID: $targetID}
+        mapSet{map: "pit_super_last_units"; value: $pitGain; redirectID: $targetID}
+        mapSet{map: "pit_super_last_requested_units"; value: $pitRequested; redirectID: $targetID}
+        mapSet{map: "pit_super_last_kind"; value: $kind; redirectID: $targetID}
+        if $kind = 1 {
+            mapAdd{map: "pit_super_bl_units"; value: $pitGain; redirectID: $targetID}
+        } else if $kind = 2 {
+            mapAdd{map: "pit_super_rnt_units"; value: $pitGain; redirectID: $targetID}
+        }
+    }
+}
+
+# Both ordinary damage rewards use actual loss, not raw damage/overkill.
+# 03.8A.2 will add special Exhausted/Dazed, Burning and Strategy paths.
+[Function PitSuperDamage(sourceID, targetID, armorLoss, healthLoss)]
+if $sourceID != $targetID && playerIDExist($sourceID) && playerIDExist($targetID) {
+    let pitRewardBase = max(0, $healthLoss) + max(0, $armorLoss) * 0.5;
+    let pitBL = $pitRewardBase * max(0, (playerID($sourceID),const(pit_bloodlust_pct))) / 100.0;
+    let pitRNT = $pitRewardBase * max(0, (playerID($targetID),const(pit_resentment_pct))) / 100.0;
+    call PitSuperAward($sourceID, $pitBL, 1);
+    call PitSuperAward($targetID, $pitRNT, 2);
+}
+
 # Central commit. The caller plans BOTH directions before a neutral trade.
 # Never re-evaluate eligibility/alive between its two committed directions.
 # Armor is a per-fighter map, not native Life; no LifeAdd on full absorption.
@@ -727,6 +775,7 @@ if $armorHundredths > 0 || $healthAmount > 0 {
     }
     let pitLifeAfter = (playerId($targetID),life);
     let pitActualHealthLoss = max(0, $pitLifeBefore - $pitLifeAfter);
+    call PitSuperDamage($sourceID, $targetID, $pitActualArmorLoss, $pitActualHealthLoss);
     if $sourceID = ID {
         map(pit_damage_out_requested) := $healthAmount;
         map(pit_damage_out_actual) := $pitActualHealthLoss;
@@ -1026,6 +1075,33 @@ if map(pit_exhausted) {
     text{text: "STA %v/%v"; params: floor($pitSta), const(pit_stamina_max); font: F8; bank: 0; localcoord: 1280, 720; align: cond(teamSide = 1, 1, -1); pos: cond(teamSide = 1, 147, 1132), 113; scale: 0.70, 0.70; color: 150, 205, 255, 256; removetime: 1; layerno: 2; hidewithbars: 1}
 }
 
+# PIT 03.8A.1: each segment is one 100-point node, filling inward-to-outward.
+# Font10 adds U (dark trough), G (gold fill) without altering old glyphs.
+[Function PitDrawSuperNode(index, nodes, points, capacity)]
+if $index < $nodes {
+    let pitGap = 5.0;
+    let pitWidth = (431.0 - ($nodes - 1) * $pitGap) / $nodes;
+    let pitSegMax = max(1.0, min(100.0, $capacity - $index * 100.0));
+    let pitFill = $pitWidth * max(0, min(1.0, ($points - $index * 100.0) / $pitSegMax));
+    let pitLeft = cond(teamSide = 1, 578 - $pitWidth - $index * ($pitWidth + $pitGap), 701 + $index * ($pitWidth + $pitGap));
+    let pitFillLeft = cond(teamSide = 1, $pitLeft + $pitWidth - $pitFill, $pitLeft);
+    text{text: "U"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 130; scale: $pitWidth / 4.0, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+    if $pitFill > 0 {
+        text{text: "G"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 130; scale: $pitFill / 4.0, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+    }
+}
+
+[Function PitDrawSuperHUD()]
+let pitCapacity = max(0, const(pit_super_max));
+let pitNodes = min(5, max(0, ceil($pitCapacity / 100.0)));
+let pitPoints = map(pit_super_units) / 10000.0;
+call PitDrawSuperNode(0, $pitNodes, $pitPoints, $pitCapacity);
+call PitDrawSuperNode(1, $pitNodes, $pitPoints, $pitCapacity);
+call PitDrawSuperNode(2, $pitNodes, $pitPoints, $pitCapacity);
+call PitDrawSuperNode(3, $pitNodes, $pitPoints, $pitCapacity);
+call PitDrawSuperNode(4, $pitNodes, $pitPoints, $pitCapacity);
+text{text: "SUP %v/%v | NODES %v/%v"; params: floor($pitPoints), $pitCapacity, floor($pitPoints / 100.0), $pitNodes; font: F8; bank: 0; localcoord: 1280, 720; align: cond(teamSide = 1, 1, -1); pos: cond(teamSide = 1, 147, 1132), 151; scale: 0.70, 0.70; color: 255, 220, 126, 256; removetime: 1; layerno: 2; hidewithbars: 1}
+
 # Palette feedback is per fighter, simulation-timed, cosmetic only.
 # Committed hit flash > steel flash > slow gray exhaustion pulse.
 # Short reapplication only while active means no lingering tint on recovery.
@@ -1167,8 +1243,6 @@ if (playerID($targetID),alive) {
         let pitKB = 5;
         let pitProneHit = (playerID($sourceID),map(pit_combo_d_counter)) || (playerID($sourceID),map(pit_combo_d_block));
         let pitDrain = (playerID($sourceID),const(pit_strength)) * 0.5;
-    } else if $move = 8 {
-        let pitStunBase = 30;
     } else if $move = 9 {
         let pitKB = 6;
         let pitProneHit = $counter || (playerID($sourceID),map(pit_combo_p_counter));
@@ -1181,8 +1255,13 @@ if (playerID($targetID),alive) {
         call PitDrainStamina($targetID, $pitDrain);
     }
     if $move = 8 {
-        call PitStun($targetID, $pitStunBase);
+        # 03.7C.2: Uppercut launch interrupts the route without adding Stunned.
+        mapSet{map: "pit_combo_prefix"; value: 0; redirectID: $targetID}
+        mapSet{map: "pit_combo_until"; value: 0; redirectID: $targetID}
+        mapSet{map: "pit_combo_block_wait"; value: 0; redirectID: $targetID}
+        mapSet{map: "pit_dcc_stage"; value: 0; redirectID: $targetID}
         call PitPlanKnockback($sourceID, $targetID);
+        mapSet{map: "pit_launch_source"; value: $sourceID; redirectID: $targetID}
         let pitLaunchY = min(-6, (playerID($targetID),pos y) - 6);
         mapSet{map: "pit_launch_origin"; value: $pitLaunchY; redirectID: $targetID}
         posSet{y: $pitLaunchY; redirectID: $targetID}
@@ -1684,6 +1763,7 @@ if !alive || roundState != 2 {
 
 [StateDef 9721; type: A; movetype: I; physics: N; ctrl: 0; velset: 0, 0; anim: 5051; hitdefpersist: 0;]
 if !alive || roundState != 2 {
+    map(pit_launch_source) := 0;
     posSet{y: 0}
     changeState{value: 0; ctrl: 0}
 }
@@ -1697,7 +1777,18 @@ if time < 36 {
 } else {
     posSet{y: 0}
     velSet{x: 0; y: 0}
-    changeState{value: cond(gameTime < map(pit_stunned_until), 9101, 52); ctrl: 0}
+    # The launch source is consumed exactly once, at ground contact.
+    let pitSource = map(pit_launch_source);
+    map(pit_launch_source) := 0;
+    if alive && roundState = 2 && $pitSource > 0 && $pitSource != ID && playerIDExist($pitSource) && !map(pit_prone) {
+        map(pit_fall_impact_until) := gameTime + 3;
+        playSnd{value: F 5, 2; channel: 5}
+        call PitApplyProne($pitSource, ID, 0);
+    } else if map(pit_prone) {
+        changeState{value: 9110; ctrl: 0}
+    } else {
+        changeState{value: cond(gameTime < map(pit_stunned_until), 9101, 52); ctrl: 0}
+    }
 }
 
 [StateDef 9760; type: A; movetype: I; physics: N; ctrl: 0; velset: 0, 0; anim: 5035; hitdefpersist: 0; sprpriority: 1;]
@@ -2199,8 +2290,8 @@ if !$pitComboAccepted && roundState = 2 && !aiLevelF &&
 # Base values come from this fighter's kfm.const [Constants] (read-only).
 # Native life/lifeMax remain authoritative; no duplicate current Health.
 # Reset Armor and Stamina before each round, with an initialization fallback.
-# Super has no generation/spending yet; initialize it in round one only.
-# Cross-round Super retention must be tested when Super becomes functional.
+# Super carries between rounds of the same match. Start a new match empty.
+# Round reset does not award healing or restoration rewards.
 if !isHelper && map(pit_core_version) = 1 && (roundState < 2 || !map(pit_resources_initialized)) {
     map(pit_armor_current) := max(0, const(pit_armor_start));
     # New round: source-specific grant factors reset; start Armor is free.
@@ -2267,6 +2358,7 @@ if !isHelper && map(pit_core_version) = 1 && (roundState < 2 || !map(pit_resourc
     map(pit_fall_dx) := 0;
     map(pit_fall_impact_until) := 0;
     map(pit_launch_origin) := 0;
+    map(pit_launch_source) := 0;
     map(pit_exhaust_entries) := 0;
     map(pit_exhaust_recoveries) := 0;
     map(pit_sta_total_drained) := 0;
@@ -2290,9 +2382,14 @@ if !isHelper && map(pit_core_version) = 1 && (roundState < 2 || !map(pit_resourc
     map(pit_armor_out_actual) := 0;
     map(pit_armor_in_requested) := 0;
     map(pit_armor_in_actual) := 0;
-    if roundNo = 1 {
-        map(pit_super_current) := 0;
+    if roundNo = 1 || !map(pit_resources_initialized) {
+        map(pit_super_units) := 0;
+        map(pit_super_bl_units) := 0;
+        map(pit_super_rnt_units) := 0;
     }
+    map(pit_super_last_units) := 0;
+    map(pit_super_last_requested_units) := 0;
+    map(pit_super_last_kind) := 0;
     map(pit_resources_initialized) := 1;
 }
 
@@ -2319,6 +2416,10 @@ if roundState = 2 && !isHelper {
     }
 }
 
+# Clear an abandoned Uppercut launch ticket on any intervening state.
+if map(pit_launch_source) > 0 && stateNo != 9721 {
+    map(pit_launch_source) := 0;
+}
 # PIT 03.6A: settle initiation tickets before any state can be interrupted.
 if roundState = 2 && !isHelper && map(pit_core_version) = 1 && alive {
     call PitStaminaFlush(ID);
@@ -2912,7 +3013,8 @@ appendToClipboard{text: " | LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL
 # 03.1 read-only attribute and resource diagnostics. Percentages are whole points.
 # Existing combat diagnostics are retained verbatim above.
 if !isHelper && map(pit_core_version) = 1 {
-    appendToClipboard{text: "\nRES HP %v/%v | ARM %v | STA %v/%v | SUP %v/%v"; params: life, lifeMax, map(pit_armor_current), map(pit_stamina_current), const(pit_stamina_max), map(pit_super_current), const(pit_super_max)}
+    appendToClipboard{text: "\nRES HP %v/%v | ARM %v | STA %v/%v | SUP %v/%v"; params: life, lifeMax, map(pit_armor_current), map(pit_stamina_current), const(pit_stamina_max), map(pit_super_units) / 10000.0, const(pit_super_max)}
+    appendToClipboard{text: "\nSUP UNITS %v | BL %v RNT %v | LAST KIND %v PAID %v REQ %v"; params: map(pit_super_units), map(pit_super_bl_units) / 10000.0, map(pit_super_rnt_units) / 10000.0, map(pit_super_last_kind), map(pit_super_last_units) / 10000.0, map(pit_super_last_requested_units) / 10000.0}
     appendToClipboard{text: "\nDMG HP O %v/%v I %v/%v | ARM O %v/%v I %v/%v"; params: map(pit_damage_out_requested), map(pit_damage_out_actual), map(pit_damage_in_requested), map(pit_damage_in_actual), map(pit_armor_out_requested), map(pit_armor_out_actual), map(pit_armor_in_requested), map(pit_armor_in_actual)}
     appendToClipboard{text: "\nAG SRC %v | BASE %v | FACTOR %v | GAIN %v"; params: map(pit_grant_last_source), map(pit_grant_last_base), map(pit_grant_last_factor), map(pit_grant_last_actual)}
     appendToClipboard{text: "\nATTR STR %v MGT %v BRU %v RES %v DEF %v"; params: const(pit_strength), const(pit_might), const(pit_brutality_pct), const(pit_resistance_pct), const(pit_defense)}
@@ -2960,4 +3062,5 @@ if !isHelper && map(pit_core_version) = 1 {
 if !isHelper && map(pit_core_version) = 1 && map(pit_resources_initialized) && roundState >= 1 && roundState <= 3 && numEnemy = 1 && numPartner = 0 && (teamSide = 1 || teamSide = 2) {
     call PitDrawArmorHUD();
     call PitDrawStaminaHUD();
+    call PitDrawSuperHUD();
 }

@@ -96,7 +96,7 @@ down.friction.threshold = .05         ;If the player's speed drops below this th
 ; Health capacity is [Data] life above. Do not duplicate it here.
 ; Armor starts at pit_armor_start each round and has no fixed maximum.
 ; Percentage values are whole percentage points: 10 means 10%, not 0.10.
-; Native life and Armor resolve independently; Stamina active; Super still dormant.
+; Native life and Armor resolve independently; Stamina active; Super generation active, spending deferred.
 [Constants]
 pit_combo_style = 1 ; 1 All-Rounder, 2 Heavy
 pit_sta_cost_medium = 10
@@ -114,7 +114,7 @@ pit_sta_cost_power = 9
 pit_sta_cost_throw = 15
 pit_sta_regen_base = 8 ; points per second at Vitality 5
 pit_stamina_max = 75 ; points; creation range 25..100
-pit_super_max = 200 ; points; 100/150/200/250, 50 per node
+pit_super_max = 400 ; points; 200/300/400/500, 100 per node
 pit_strength = 20 ; raw damage base; no approved maximum
 pit_might = 5 ; rating 1..10
 pit_brutality_pct = 200 ; percent; prototype only

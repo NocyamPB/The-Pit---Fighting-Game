@@ -1,3 +1,105 @@
+THE PIT - 03.8A.1 - SUPERNODE / BLOODLUST / RESENTMENT
+Prerequisite: online-tested 03.7C.2 MAIN, exact 146-file baseline supplied
+19 Dec 2026. Close engine, back up folder, merge this archive's data/
+and chars/ into the game root, replace named files; never delete entire
+directories. Both online players must apply identical MAIN patch.
+Do not use test package online. See SUPER_DESIGN.txt for active/deferred rules.
+
+Ctrl+D: SUP points/max, SUP UNITS (1/10000 point), BL/RNT accumulated
+credited amounts, LAST KIND 1 BL / 2 RNT, PAID actual gain, REQ requested
+before cap. HUD shows floor(points), not rounded, segments of 100.
+
+All expected values below are increments from zero or last noted value
+(avoid cap; start a fresh match for examples). Base raw Attack A is 20/30.
+Use idle target, single ordinary A, no other resource-generating events.
+1. Both fighters load, stats unchanged except capacities. A 0/400, 4
+   segments; Heavy 0/300, 3. Gold fill below Stamina, mirrored, no old
+   native 0-power bar. Life/Armor/Stamina/win icons still visible.
+2. All-Rounder mirror, single A: 20 HP loss. Attacker +10, target +10.
+3. A->fresh Heavy, single A: 20 Armor loss and no HP loss.
+   Attacker +5, Heavy +10. Heavy RES does not reduce Armor loss.
+4. Heavy->A, single A: 30 HP loss. Heavy +7.5, A +15.
+5. Heavy mirror, single A: 30 Armor loss. Attacker +3.75, target +15.
+6. A->Heavy, first lower his Armor from 100 to 10 (e.g. A attacks totaling
+   90 raw; any valid move). Then single A: 10 Armor +9 HP loss.
+   A +7, Heavy +14. Use actual losses if another setup was used.
+7. Whiff, movement, jumps, no-damage block/counter, damage-free clash,
+   Defensive Dash/Body of Steel grants and pure Prone entry: no Super
+   from these events yet. Real damaging counters/finishers earn only
+   ordinary damage credit. Exhausted target still ordinary formula for A.1.
+8. Attack/Control neutral trade: both damage transactions earn correct
+   credit, including reverse P1/P2. Real connected grapples, every
+   combo finisher including landing Head Throw, Uppercut, low hit against
+   Prone: pay only actual damage once, including Prone Armor multiplier.
+9. Lethal hit awards actual remaining Health/Armor only; no overkill
+   and no duplicate credit. Simultaneous lethal trade awards both legs.
+10. Reach >100, >200, >300, cap: gold segments fill sequentially,
+    no overflow. Fractional points retained (test Heavy mirror).
+11. Round two starts with previous Super, renewed Health/Armor/Stamina,
+    and no free Super for starting resources; new match starts empty.
+12. Regression: all standing wheel pairs, air counter, both Prone paths,
+    combos, resource bars and Exhaustion still work. Super cannot be
+    spent and does not activate any native super moves.
+13. Both PCs identical MAIN patch, then local Versus and online match:
+    same Super HUD, damage, resources, end-round and new-round totals.
+    Run more than one match and reverse host/player roles.
+Static checks performed; engine and network runtime require local validation.
+
+--- Previous development log ---
+THE PIT 03.7C.2 - UPPERCUT LANDING AND MULTIPLAYER RECOVERY
+
+Confirmed: All-Rounder's A-C-P Uppercut launches as before, then applies
+Prone ON LANDING, without applying additional Stunned frames. Existing
+Stunned from other hits is preserved. Uses the existing Speed-based Prone
+timer and crouched recovery. Damage and Stamina commit at the original hit,
+never again on landing. A living target landing receives the usual Strategy
+credit once (10 for All-Rounder); Super remains dormant. No other move,
+damage rule, resource rule, art asset or timing has been rebalanced.
+
+Main archive: install over 03.7C.1a MAIN by merging data/ and chars/.
+Full synchronization archive: contains complete reconstructed data/ and
+chars/ from the original supplied baseline and cumulative MAIN overlays,
+including the two character state files from 03.4C that were omitted
+from later overlay packages. Install into a separate working copy of
+the same stable v1.0.0 engine. Back up and replace data/ and chars/ there
+to avoid stale files; do not overwrite the original/validated backup.
+It is NOT a complete standalone game: engine, stages, screenpack
+dependencies outside data/chars, sound, external scripts, etc. must be
+from the SAME working installation. If you have made independent edits
+since the supplied baseline, preserve them in your original folder.
+No TEST fixtures in these archives.
+
+Troubleshooting sequence:
+1. Both start the synchronized game in offline Versus, same stage, each
+   matchup and reversed positions. If friend cannot play offline, stop
+   online tests. Test a separate clean unmodified v1.0.0 extraction.
+2. Back up local save/ (rename to save_backup; do not delete) and allow
+   Ikemen to regenerate settings if the fresh game fails only on that PC.
+   Reconfigure controls as needed. If a clean unmodified copy also fails,
+   capture exact failure, Windows Reliability Monitor/Application event
+   error, and console output if available. Do not disable antivirus.
+3. Only when both can play offline, test Network Versus (same stage,
+   normal single fights). Ensure both select the same Netcode setting,
+   first Delay-based if available. Then test Rollback separately; swap
+   host if needed. Do not change combat code or network forwarding
+   blindly: successful character select does not prove match transport.
+4. Compare full-folder content and exe hashes if behavior differs.
+   The full snapshot contains a SHA256 manifest of supplied data/chars.
+5. Keep separate 02.6.2 validated build; if synchronized current build
+   fails online with both working offline, test the exact older build on
+   both PCs to determine whether failure is specific to current code.
+
+Validation: A-C-P successful grip; launch remains 36 ticks; Prone starts
+only on ground impact; no new Stunned; normal get-up/crouch; Heavy's
+Speed governs his recovery (48f unexhausted, vs All-Rounder's 30f).
+No duplicate HP/Armor loss or Stamina charge on landing. Repeat in both
+P1/P2 positions, near corners, mirror match, KO hit and next round;
+no stuck states or duplicate Strategy. Recheck Head Throw, Shoulder,
+Palm, Sweep, Jump Kick, airborne counters, movement, HUD, Exhaustion.
+Online validation remains pending until both PCs pass. No engine
+runtime available here; archive and source checks only.
+
+--- Previous development log ---
 03.7C.1a HOTFIX: corrected five redirected StateType comparisons. No gameplay changes.
 
 THE PIT DEVELOPMENT 03.7C.1 - JUMP, KNOCKDOWN AND COMBO REFINEMENT
@@ -39,7 +141,7 @@ CONFIRMED DESIGN CHANGES (18 Dec 2026):
   Additional eligible contacts do not reset the fall or duplicate credit.
   Existing Head Throw landing transaction unchanged.
 * Uppercut explicit 36-tick arc, approximately 84 units peak plus
-  starting lift; selected rise and fall poses. No Prone by default.
+  starting lift; selected rise and fall poses. Prone on landing; no new Stunned.
 * Pushing Stance: 46 base frames retained, 16f anticipation/pre-active,
   snaps open at frame16, 10f active and 20f recovery. New original sharp
   metallic strike/guard sound at opening. Route A+P remains standalone.
