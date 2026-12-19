@@ -106,6 +106,7 @@ pit_sta_cost_complex = 15
 pit_dcc_enabled = 0
 pit_armor_start = 0 ; points; round-start pool, not a maximum
 ; PIT 03.6A provisional per-character action costs, in stamina points.
+pit_sta_cost_jump = 2 ; full cost per normal or air jump
 pit_sta_cost_attack = 5
 pit_sta_cost_defense = 4
 pit_sta_cost_control = 7

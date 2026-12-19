@@ -1,3 +1,75 @@
+03.7C.1a HOTFIX: corrected five redirected StateType comparisons. No gameplay changes.
+
+THE PIT DEVELOPMENT 03.7C.1 - JUMP, KNOCKDOWN AND COMBO REFINEMENT
+Install over 03.7C. Both fighters retain attributes, starting pools, prior
+HUD colors, resource math and existing combat wheel. All files cumulative.
+
+CONFIRMED DESIGN CHANGES (18 Dec 2026):
+* Ground jump and air jump cost 2 Stamina each, charged once in full.
+  Requires positive Stamina; admitted jump may incur debt, same as basic
+  action admission. No double jump while Exhausted, including positive
+  Stamina below recovery threshold. Ground jump with positive Stamina is
+  still permitted. Backward hop/dash and Jump Kick keep their existing
+  costs; no additional charge for the Jump Kick's built-in flight.
+  Existing regeneration while airborne remains in force.
+* Both have jumping Attack (native supplied strong jump punch animation),
+  raw 100% STR, ordinary A cost5 (75% entry / 25% hit), ordinary Attack
+  category. One aerial Attack per admitted jump; retains flight momentum.
+  A real airborne direct-counter loser falls Prone; both airborne mutual
+  clash participants also fall Prone. Existing standing clashes unchanged.
+  Ordinary airborne hits do not automatically knock down; ordinary
+  Control is not allowed to grapple airborne targets.
+* Normal standing Defense may be canceled during active phase with a
+  fresh valid A/C/P input. A valid combo takes priority; otherwise the
+  normal action begins. Normal crouch D can cancel into crouch A or
+  ground-pickup C when legal (no crouch Power). No startup, Stunned,
+  Exhaustion combo, or buff-animation cancels. Defense used as an active
+  cancel qualifies as an initiator, but not as a successful block/counter.
+  A whiffed/canceled D retains its 75% entry cost. Existing D+D preserved.
+  Heavy D->C active cancel is a completed, non-successful D for Head Throw.
+* Shoulder: forward drive +27% (2.2 -> 2.8 per base tick), conditional
+  knockdown now carries at least 20 base Stunned frames ON LANDING.
+  Direct counter 48 base unchanged; ordinary non-prone hit stays 18.
+* Palm, Sweep, Pushing Stance, Jump Kick and Shoulder share a falling
+  trajectory + tumble sprites + landing impact pose. Damage and costs
+  commit once at contact; Prone/Strategy only commit at landing. Stunned
+  starts at contact and the configured landing stun is reapplied on
+  impact, guaranteeing full ground stun before Speed-based get-up.
+  Flight lasts 18f from ground (up to 34f for high airborne targets).
+  Additional eligible contacts do not reset the fall or duplicate credit.
+  Existing Head Throw landing transaction unchanged.
+* Uppercut explicit 36-tick arc, approximately 84 units peak plus
+  starting lift; selected rise and fall poses. No Prone by default.
+* Pushing Stance: 46 base frames retained, 16f anticipation/pre-active,
+  snaps open at frame16, 10f active and 20f recovery. New original sharp
+  metallic strike/guard sound at opening. Route A+P remains standalone.
+* Sweep quickly crouches (5 base frames before active instead of 10),
+  still 36 total; shared knockdown when successful grip qualifies.
+* Jump Kick route now D+P+P (D4+P9+finisher15 = 28 full gross).
+  First P is normal Power, not Pushing Stance. Either P counter qualifies.
+  Second P now explicitly wins against Control, including pre-active
+  interception; otherwise remains uncounterable. A+P+P no longer routes.
+  +25% approach speed (3.6 -> 4.5, still stops short of opponent).
+  Finisher preserves flight after counter, lands in crouch animation and
+  remains crouched if Down held on recovery. Prior low descending
+  Prone-contact permission and no duplicate Strategy remain intact.
+
+PROVISIONAL decisions: jump positive-stamina admission/debt, one attack
+per admitted jump, airborne clash knockdowns, extra landing stun, arc
+duration/height and move velocity/animation timing. Playtest and approve.
+Potential balance concern: air movement still regenerates Stamina by
+existing rules, so a long jump may net positive even after 2-point cost.
+No change to this validated regen rule without approval.
+
+Ctrl+D: JUMPS=count COST=gross jump expenditure (also included in SPENT),
+FALL=sourceID/landing stun, AIR A=one-use latch. ROUTE PCTR marks first
+Power counter in D-P-P. Existing counter/Prone/Strategy/STA telemetry stays.
+
+TEST ONLY fixture: unused engine c (not Control/x) sets near-zero stamina;
+Down+c sets debt; Z / Down+Z apply Prone/Stunned+Prone for isolation.
+Restore MAIN after fixture. No engine runtime validation in this workspace.
+
+--- Previous log ---
 THE PIT - 03.7C - COMPLETE FIRST MOVESET / PLAYTEST BUILD
 Install over validated 03.7B.1 (or optional 03.7B.2 checkpoint). Close game,
 back up first, extract ZIP and merge data/ and chars/ in game root. Overwrite
