@@ -1,3 +1,18 @@
+THE PIT - 03.8A.2b MAIN - FINAL SUPER HUD SPACING
+Prerequisite: 03.8A.2a MAIN, NOT TEST. Close engine and back up.
+Merge data/ into the game root; replace the three named files.
+Super label removed; frame baseline y20 -> y37, interior y18 -> y35.
+Horizontal coordinates, node count, thickness, glow and fill unchanged.
+LifeBar, Armor, STA, win indicators, names and portraits unchanged.
+No gameplay changes. Supersedes only the HUD label/spacing in Rules
+v1.5 and Handover r7. Final spacing awaits runtime validation.
+[ ] Both sides: no SUPER text; framed nodes sit immediately above LifeBar
+    without overlap (including full nodes/glow).
+[ ] Verify names, wins, timer, Armor and STA; both fighters, reverse sides.
+[ ] Resource credit, carry-over and debug values unchanged.
+[ ] Ensure identical MAIN on both PCs for online tests.
+--- Historical 03.8A.2a log follows (HUD superseded) ---
+
 THE PIT - 03.8A.2a MAIN - COMPACT TOP HUD / DOCUMENTATION CHECKPOINT
 Prerequisite: 03.8A.2 MAIN, NOT TEST. Close Ikemen GO; back up; merge
 data/ into root and replace the four named files. No chars/ replacement.

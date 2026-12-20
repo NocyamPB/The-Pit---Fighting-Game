@@ -19,8 +19,9 @@ ACTIVE IN 03.8A.1:
   or generation is routed into Super.
 - Existing planned reset: new match empty, preserve between rounds.
   Round-start Armor and Health restoration do not generate Super.
-- 03.8A.2a HUD: compact 290px-wide top row between each portrait and
-  WINS. 18px tall framed gold nodes; SUPER centered beneath. Health,
+- 03.8A.2b HUD: compact 290px-wide top row between each portrait and
+  WINS. 18px tall framed gold nodes without a label, moved 17 HUD units
+  down to sit just above the LifeBar (frame y37 / interior y35). Health,
   Armor and Stamina move down 8 HUD units together. Portraits, names,
   timer and win indicators unchanged. Only complete 100-point nodes
   glow (120-tick cycle); exact values in Ctrl+D only. Native Powerbar
