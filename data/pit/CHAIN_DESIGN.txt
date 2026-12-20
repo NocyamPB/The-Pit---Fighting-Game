@@ -1,0 +1,289 @@
+THE PIT - CHAIN / BRUTALITY CURRENT DESIGN
+04.1B - live Chain clock and progression, awaiting engine acceptance.
+
+AUTHORITY
+Rules v1.5 / Handover r7 are historical references. The designer's
+explicit Dec 2026 revisions supersede older mechanics. 04.0A,
+04.0C.1 and 04.1A.1 were reported working locally; full latest online
+validation was not separately reported. No damage changes in 04.1B.
+
+LIVE STATE (each root fighter, independent)
+pit_chain_count: number of eligible successful continuations since reset.
+pit_chain_remaining: countdown 0..90 eligible simulation ticks.
+pit_chain_tick: last clock sample gameTime, one sample per root per tick.
+pit_chain_pause: 0 running/no active window, 1 action recovery,
+2 committed hold/throw, 3 hitpause, 4 successful D-vs-P forced recovery.
+pit_chain_last_n: last committed event's eligible current N (for 04.2),
+0 for standalone, opener or already exhausted contact. Snapshot remains
+even if that event's final cost or opposing committed contact breaks
+the live chain. Must only be used with the matching pit_evt_last_serial.
+pit_chain_peak: largest live count achieved this round.
+pit_chain_break: last real reset reason; pit_chain_breaks count.
+1 timeout; 2 Stunned; 3 Prone; 4 exhaustion; 5 actual grip; 6 KO/round;
+7 Dazed (future, existing deadline is dormant). Both reset each new round.
+
+CLOCK & CREDIT
+- Successful event, not necessarily HP damage: refresh exactly 90.
+  Standalone/opener refreshes only (count may remain zero).
+  Recognized noninitial continuation increments then snapshots the count.
+  A whiffed previous opener does not disqualify a successful continuation.
+  Whiffs, input buffering, Armor grant alone, noncombat actions and
+  clashes do not refresh or increment. Defensive credit requires real
+  block/counter. Dedup uses validated 04.1A event identity.
+- Clock sampled once per gameTime for both roots before resolution.
+  Positive-state finisher event also samples both via same tick guard.
+  The contact tick refresh occurs AFTER its sample; countdown uses
+  eligible ticks not elapsed wall time. A contact on a tick consuming
+  the final remaining frame starts a new chain.
+- Pause only current admitted successful action's mandatory recovery,
+  committed grip/Head Throw (including recovery) and own hitpause.
+  Successfully blocking Power pauses during forced grounded recovery.
+  Idle, voluntary move/jump/turn, startup, pre-active, active frames
+  before or after success (except paired commitments), and whiff
+  recovery consume time. New admissions cannot inherit the old pause.
+  Sampling happens before the ordinary per-frame combat resolution;
+  a state transition later in the tick affects the next clock sample.
+- Actual Stunned and Prone apply through central status functions.
+  Both mirrored D vs P block branches are the ONLY stun exception:
+  both receive event/refresh, preserve prior count and gain count only
+  for continuation. Independent Stunned, Prone and Exhaustion still
+  break. Knockback alone does not break. A launched but not yet Prone
+  victim keeps Chain unless actually interrupted or timed out.
+- Actual grapple restraint immediately interrupts the victim. This retains
+  the earlier recommended grapple rule; the later knockback-only remark
+  does not definitively answer the grapple-specific question. Treat as a
+  reversible prototype interpretation pending explicit confirmation.
+- Entry-cost Exhaustion clears immediately before contact, prevents
+  refresh and count. Final success cost after credit clears live
+  chain, not the successful event snapshot. Exhausted fighter cannot
+  build a Chain until recovery. KO/round-over clears active clock;
+  round initialization clears all chain diagnostics including snapshot.
+- Dormant Dazed deadline entry is detected once by the clock. Development
+  05 must call the Chain break hook at actual committed Dazed application.
+  Dazed is not implemented/validated here.
+- No maximum count or bonus cap initially; one successful component
+  per admitted action. No extra credit on throw landing or status.
+  04.2 will connect the approved additive damage formula; current
+  04.1B damage is identical to 04.1A.1.
+
+CTRL+D (active trailing lines)
+EVT ID/ACT/MOVE/CONT | OK total/continuations | DUP/BAD (round totals).
+CHAIN count | TIME remaining/90 | PAUSE reason | N last event's count
+| PEAK | BREAK reason/number | EVT last serial K kind C continuation
+E exhausted at contact. N may remain after a reset; it is not live.
+Prior verbose debug output stays in source. Only last lines visible.
+Current Chain can be 0 with TIME >0; this is intentional.
+
+04.1B PASS/FAIL CHECKLIST
+Fresh rounds or reset training for independent tests; use both fighters
+and mirror player slots. Compare deltas. CTRL+D cycles debug players.
+[ ] 1 Both fighters launch; CHAIN/TIME/PEAK/N/BREAK initially zero.
+[ ] 2 Standalone A impact (Armor absorbed also qualifies) -> CHAIN0,
+      TIME90, N0. When recovered, TIME decreases until 0. Repeat basic
+      inputs outside recognized routes; count never increments.
+[ ] 3 Whiff without former success: no timer. Whiff with live Chain:
+      TIME decreases through startup, active and recovery; no refresh.
+[ ] 4 All-Rounder A+A hits: opener CHAIN0, confirmed Cutting Slash
+      CHAIN1 and N1. A whiff then valid second A hits also gives 1.
+[ ] 5 All-Rounder A-C-P: opener 0, confirmed C 1/N1, P Uppercut 2/N2.
+      Successful C hold pauses (TIME90), P startup runs; P hit refreshes.
+      Uppercut landing may apply Prone but does not add a second credit.
+      Raw 20/10/55 vs unarmored All-Rounder, not the future BRU values.
+[ ] 6 With count >0, successful opener/basic refreshes TIME90, N0,
+      preexisting count unchanged; follow-up success increments again.
+[ ] 7 Successful recovery pauses, then idle/movement/jump/turn consumes
+      clock. Whiff recovery consumes too; new action not inheriting pause.
+      Compare frame/time readouts at start and end of recovery.
+[ ] 8 Allow 90 unpaused ticks after success -> count/time0, BREAK1,
+      N and PEAK retained for debug. Next eligible contact starts at 1.
+[ ] 9 Existing count survives ordinary damage-only A (with no Stunned)
+      and no other interruption; Stunned (P, counter, Slash, etc.) and
+      same-type clashes reset (BREAK2), Prone resets (BREAK3 if first).
+      Uppercut launch alone does not explicitly break; land Prone does.
+[ ] 10 Grab a fighter with an active count: ordinary grip, direct C
+       counter and A/C neutral all reset victim immediately (BREAK5).
+       Shoulder Bash is a strike, not an actual grip. Its Stunned/Prone
+       breaks via the existing status calls, not BREAK5.
+[ ] 11 D vs P: both contacts refresh without resetting existing Chain;
+       only recognized continuation increments. Defender's forced
+       grounded/crouched recovery pauses (4), Power recovery pauses (1).
+       Verify both slot orders, no HP damage, original Stunned/knockback.
+       Later independent Stunned against either fighter resets normally.
+[ ] 12 Standalone successful D block/direct counter refreshes only.
+       Heavy D+D actual counter counts once as continuation, but Armor
+       grant alone neither counts nor refreshes. Same for Defensive Dash.
+[ ] 13 Heavy D-C-C: D standalone; confirmed C +1; Head Throw +1 at
+       paired commit even before landing. Hold and throw pause; no
+       additional event or count from delayed damage/Prone.
+[ ] 14 Heavy C-P paired Sweep and other approved routes: continuation
+       counted only at success; whiff, failed activation, canceled
+       finisher (before confirmed commitment) and release no extra count.
+[ ] 15 Exhaustion on admission -> reset (BREAK4) and later hit N0; no
+       new timer while exhausted. After recovering can build again.
+[ ] 16 Exhaustion on final contact charge -> count/time0 but N is
+       already-committed value (if continuation). Original costs intact.
+       Independent Exhaustion during D/P block overrides preserve rule.
+[ ] 17 A/C neutral: both genuine committed legs credited first; actual
+       interruptions then reset the applicable fighter. Snapshot N
+       remains even if live chain is reset. No duplicate credit.
+[ ] 18 KO/round end clears live state; next round all chain diagnostics
+       initialize. No duplicate/wrong credit; DUP and BAD stay 0.
+[ ] 19 Original damage, Armor, Resistance, Regen, Super, 10 combo
+       routes, crouching Stunned, anti-grapple cooldown, all wheel
+       interactions unchanged. D/P stays non-damaging.
+[ ] 20 Online mirror: identical archive on both PCs; play combinations
+       and resets in both roles across rounds; compare counts, damage,
+       timing, animations, synchronization. Report any divergence.
+Dazed cannot be tested until Development 05 adds actual status.
+
+PLANNED HUD (04.1C, not included here)
+Temporary BRUTALITY count, crimson/orange hot text, small impact pulse
+on increase, mirrored fixed player positions. Underline is actual
+remaining/90 progress, refills on contact, freezes during clock pause,
+disappears immediately when live count is zero. No second HUD timer,
+no new combat state, no visual-only events; exact art to be refined.
+
+--- 04.1A.1 historical event contract and checklist follow ---
+
+THE PIT - CHAIN / COMBAT EVENT DESIGN
+04.1A.1 - observational event contract, diagnostic visibility hotfix.
+
+SCOPE / AUTHORITY
+Rules v1.5 / Handover r7 remain historical references, superseded here
+by accepted Dec 2026 design decisions. 04.0A and 04.0C.1 accepted locally
+per designer's reports; 04.1A implements accounting ONLY.
+The combo input window is unchanged. No Chain count or timer exists yet.
+
+ADMISSION
+PitStaminaFlush consumes an existing admission ticket once and increments
+pit_sta_actions, which serves as the per-fighter per-round action ID.
+PitEventAdmit snapshots A/D/C/P category, move variant, and continuation
+flag. The pending continuation flag is set precisely at accepted entry:
+- Ordinary basic / air / crouch (including ground pickup): 0, unless
+  Heavy's separate confirmed D-C-C intermediate standing C route.
+- Every accepted PitComboTry branch: 1 (includes intermediate basic A/C/P).
+- Heavy D-C-C finisher within held pair: 1.
+- Heavy D-C-C intermediate C: 1 only when DCC route reaches stage 2.
+A recognized continuation may have a whiffed previous opener; this is
+not a reason to deny its independent success. An unrecognized button
+input, rejected grapple cooldown or jump does not create a combat ID.
+
+SUCCESS
+PitEventSuccess(sourceID,targetID,kind), called only at commit sites,
+records at most one event per fighter/action ID. Every event snapshots
+category, move, continuation, exhausted-before-success-cost flag, target
+and simulation tick. No alive gate because both actual committed legs
+of simultaneous lethal contacts must be recorded. Both peer roles use
+identical branch eligibility. Hook runs before success cost/reactions
+and before raw damage planning, except Head Throw's planned damage is
+still captured at paired finisher admission after original settlement.
+No map in this framework affects gameplay. No dependence on rendering,
+wall clock, HP loss, mutable Combo prefix, or Stamina success settlement.
+No new credit at release, launch landing, actual Prone entry, or resource
+event. Head Throw confirmed pair contact is credited on finisher
+commitment (not on input alone, flight, or later landing).
+
+KIND codes:
+1 = HIT (including Armor-only, special strike and Shoulder Bash)
+2 = COUNTER (one event; includes D-counter, Control counter, Power intercept)
+3 = BLOCK (Defense side of D vs P)
+4 = GRAPPLE (ordinary or neutral successful Control; includes low pickup)
+5 = BLOCKED CONTACT (Power side of D vs P; contact still successful)
+6 = PAIRED FINISHER (Uppercut, held Sweep, Head Throw)
+A counter grip is kind 2 with ACT 3. Non-paired Sweep is normal hit or
+counter. Direct counter never also receives a second HIT credit.
+Clashes are not successful events. Armor gain alone settles Stamina but
+does not credit an opponent-interaction event (Body of Steel real D
+counter still qualifies once).
+
+CTRL+D
+04.1A.1 moves the two EVT lines to the bottom of the diagnostic output.
+The screenshot from 04.1A showed only the final SUPER/STG lines.
+Other diagnostic lines remain in source; event visibility takes priority
+until 04.1A validation is complete.
+EVT ID: latest admitted action serial, 0 before first.
+ACT: 1=A 2=D 3=C 4=P.
+MOVE: 0=basic, 1..9 existing variants, 10=Head Throw (diagnostic ID).
+CONT: 0=opener/standalone; 1=recognized Combo continuation.
+OK x/y: TOTAL successful actions / successful recognized continuations
+in the round. Neither number is a Chain count. No expiry/reset within
+round. The latest admission metadata may change on a new whiff, but
+EVT LAST remains the last real success. EXH refers to exhaustion just
+before settlement/connection reaction, diagnostic only at this phase.
+DUP counts attempted duplicate event calls that were suppressed, BAD
+counts success calls with no admitted action serial/category. Both
+expected zero in normal tests; report if nonzero. Intentional future
+multi-hit events may use deduplication without extra credit.
+
+PASS/FAIL CHECKLIST
+Start fresh rounds for isolated tests. Compare deltas, since OK totals
+are per round. Use Ctrl+D on each fighter; no visual HUD changes.
+[ ] 1 Both fighters load; EVT ID, OK, LAST, DUP, BAD start at 0.
+[ ] 2 A hit => admitted ID+1, OK+1/0, last KIND1 ACT1 CONT0.
+[ ] 3 A whiff => ID+1, no OK or LAST change; 75% cost as before.
+[ ] 4 Standalone Power hit, aerial Attack, crouch Attack, C grip
+      and crouch-Prone pickup each exactly one success; C kind4.
+[ ] 5 A -> Heavy with Armor: OK +1 even if HP does not decrease.
+[ ] 6 D whiff and unchallenged D+D Armor grants: ID increments;
+      no OK. Heavy Body of Steel grant alone not credited; actual D
+      counter on the same action afterwards credits exactly one KIND2,
+      CONT1. Existing Armor and Strategy amounts unchanged.
+[ ] 7 Direct A>P, D>A, C>D, P>C (including Pre-Active intercept)
+      => winner OK+1 KIND2 only, loser no event for its canceled action.
+[ ] 8 D/P block: defender KIND3, Power user KIND5, both OK+1;
+      no duplicate or unblocked damage, Stunned unchanged.
+[ ] 9 A/C neutral: both receive one event (A KIND1, C KIND4),
+      reversed slots; no second A credit if its hit already committed.
+      A/Shoulder Bash pair: C strike KIND1 rather than grip.
+[ ] 10 All four same-type clashes: no OK on either side.
+[ ] 11 All-Rounder A+A: hit both => OK 2/1, last MOVE1 CONT1;
+      standalone repeats outside window are CONT0.
+[ ] 12 First A misses then recognized A+A lands: OK 1/1, LAST CONT1.
+[ ] 13 A-C-P: A contact (CONT0), C contact (CONT1 even basic C ticket),
+      P Uppercut confirmed hit (KIND6 MOVE8 CONT1); OK 3/2, no added
+      event on Prone landing. Raw damage remains 20/10/55 vs unarmored
+      All-Rounder.
+[ ] 14 D-A-P Palm and D-C Shoulder: intermediate A and finishing P/C
+      correctly marked CONT1; a whiffed or unchallenged D is not success.
+[ ] 15 Heavy A-P Pushing, C-P Sweep, D-P-P Jump Kick: initial action
+      CONT0, valid later components CONT1; P intermediate is basic ticket.
+[ ] 16 Heavy D-C-C: after completed D (even whiff), first standing C
+      is ACT3 MOVE0 CONT1; paired finisher KIND6 MOVE10 CONT1; damage
+      applied once on landing, no further OK. Without valid DCC, C
+      is CONT0. C cooldown must not be bypassed.
+[ ] 17 Paired finisher canceled before actual connection (where possible)
+      no event; confirmed Head Throw commitment already counts once.
+[ ] 18 Entry and final-cost Exhaustion still unchanged; exhausted basic
+      success observed with EXH1 when already exhausted at contact;
+      no Chain effects. Jump/regen/drain/Armor/status alone not credited.
+[ ] 19 KO/round reset: both committed lethal trade legs recorded;
+      later damage/landing cannot double credit. New round counters reset;
+      Super and other established resource rules preserved.
+[ ] 20 Repeat 04.0A/04.0C.1 regression, all 10 routes and online mirror
+      with same MAIN on both PCs. No damage changes, DUP/BAD reported.
+
+FUTURE CONFIRMED DESIGN (not implemented)
+- 90 eligible simulation frames, refresh on committed qualifying contact;
+  pause for successful-action recovery, committed holds/throws, hitpause;
+  unsuccessful action phases and voluntary movement consume time.
+- Standalone/opener success refreshes only, not bonus/count. Only a
+  successful recognized continuation increases count, THEN uses the
+  incremented count's bonus for that move. Whiff not credit or refresh.
+- Non-damaging moves remain zero raw damage. Valid Armor-absorbed and
+  blocked contacts count as contact; true defensive moves block/counter.
+- D and P both preserve Chain on their neutral block/disruption, unless
+  independent interruption applies. Stunned, Dazed, Exhaustion, Prone
+  interrupt; knockback alone not. Reconcile immediate restraint-entry
+  reset with explicit interruption list before 04.1B.
+- Exhausted state disallows Chain building; actual committed action
+  accounting remains independent. If final success cost incurs exhaustion,
+  retain already calculated eligible bonus for that committed move then
+  reset. Entry cost causing exhaustion resets before contact.
+- Actual Chain count uncapped initially; one component per action;
+  additive damage STR*(M+n*B/10+E*B), n includes current eligible
+  successful continuation. Only eligible continuation receives n bonus.
+  Enhancement inactive until 06. Multi-hit shares one move bonus budget.
+- 04.1B builds deterministic clock/interruptions and diagnostics, then
+  04.2 connects to damage and prevention without changing mitigation,
+  current costs, resource rewards or preplanned trade validity.
+

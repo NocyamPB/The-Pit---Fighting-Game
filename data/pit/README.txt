@@ -1,3 +1,164 @@
+THE PIT - 04.1B MAIN - CHAIN FRAMEWORK
+Prerequisite: 04.1A.1 MAIN (designer reported working locally).
+Close Ikemen GO. Back up, extract into the game root, merge data/ and
+replace the three included files. Both PCs must use the identical build.
+
+Scope: 90 eligible simulation ticks, cumulative continuation count,
+pause rules, interruptions, exhaustion, one committed N snapshot per
+event. Chain is not the input Combo prefix or window. NO damage scaling,
+HUD changes, new moves, resource adjustment or balance changes.
+See CHAIN_DESIGN.txt for current rules and PASS/FAIL checklist.
+
+Actual grapple restraint immediately interrupts the victim. This retains
+the earlier recommended grapple rule; the later knockback-only remark
+does not definitively answer the grapple-specific question. Treat as a
+reversible prototype interpretation pending explicit confirmation.
+The planned 04.1C HUD uses BRUTALITY count and an underline that drains
+from the authoritative remaining/90 value, pausing and refilling with
+the actual clock. HUD remains read-only and will be built separately.
+
+Baseline combat.zss SHA256: 457533c05c0f20250e42ab51eadd1647e18b133c79074495cf7d7463441cf9d7
+New combat.zss SHA256: 7955409f1ea70d59e47186f4a7111522227205a7d895da9c9bbacc6baacc88d8
+Static checks: reverse transformation reproduces previous source
+exactly; event call sites and original raw damage, Armor, Resistance,
+Stamina, Super and Combo functions unchanged. 65248 modeled lifecycle
+cases/steps, not engine execution. Engine startup, gameplay and online
+validation are pending. No unconditional rollback guarantee.
+
+--- 04.1A.1 historical log follows ---
+
+THE PIT - 04.1A.1 MAIN - EVENT DIAGNOSTICS HOTFIX
+Prerequisite: 04.1A MAIN. Designer screenshot shows the native debug
+overlay displaying only the trailing SUPER/STG lines, hiding EVT lines.
+Move the two existing EVT lines to the end of the diagnostic output.
+No gameplay, event contract, timer, damage, HUD or resource changes.
+Install with engine closed; merge data/ into game root, replace files.
+Ctrl+D: validate EVT ID and EVT LAST, then execute the 04.1A checklist
+in CHAIN_DESIGN.txt. Other diagnostics remain in source; their visual
+priority is temporarily superseded by the EVT lines.
+Baseline combat.zss SHA256: 8ff07279b01fe58102bdb23dd75d72f0f6a15da7fa27d0bb06e5e58137144d48
+New combat.zss SHA256: 457533c05c0f20250e42ab51eadd1647e18b133c79074495cf7d7463441cf9d7
+Static verification: reverse transform exactly reproduces the baseline.
+Engine runtime and online validation remain pending.
+
+--- 04.1A historical log follows ---
+
+THE PIT - 04.1A MAIN - COMBAT EVENT FRAMEWORK
+Prerequisite: 04.0C.1 MAIN. Designer reported anti-grapple spam resolved
+and crouching Stunned hotfix worked fantastically; full latest online
+validation was not separately reported.
+Close Ikemen GO, back up, merge data/ into game root and replace files.
+Only data/pit/combat.zss, README.txt and new CHAIN_DESIGN.txt included.
+
+04.1A adds purely observational event data. No Chain timer/count,
+Brutality damage, HUD changes, new effects or move rebalancing.
+The existing Stamina admission serial is the per-fighter event identity.
+One committed opponent-interaction event per admitted action, with
+recognized Combo continuation captured at admission. Armor grant alone,
+whiffs, clashes, movement, jumps, delayed Prone/throw landing and status
+rewards are not events. Both D/P contact participants are successes;
+both genuine A/C trade legs are successes even in a lethal trade.
+Head Throw is recorded once on confirmed paired finisher commitment.
+See CHAIN_DESIGN.txt for event codes, diagnostics and testing.
+
+Baseline SHA256: 811809a60d76b58c23c332a37ee76c1aca647e00949ba760c87ea6489d064e47
+New SHA256: 8ff07279b01fe58102bdb23dd75d72f0f6a15da7fa27d0bb06e5e58137144d48
+Static validation: every baseline gameplay line retained, all 7 queue
+sites and 8 committed success call sites inspected, 7792 modeled cases.
+No engine execution, not a claim of rollback or runtime acceptance.
+
+--- 04.0C.1 historical log follows ---
+
+THE PIT - DEVELOPMENT 04.0C.1 MAIN - ZSS SYNTAX HOTFIX
+User reported engine startup parser error in 04.0C at combat.zss:1234
+("Missing '=' or '!='"). Fixed the redirected special StateType test:
+(playerID($targetID),stateType = C) instead of
+(playerID($targetID),stateType) = C. Compare inside the redirection,
+following the existing working stateType = A / stateType != A syntax.
+No gameplay, timing, resource, state, or animation changes.
+Install over 04.0A MAIN or failed 04.0C MAIN (which did not launch).
+Close engine and merge data/ into root; replace these two files.
+Retest launch first, then all 04.0C acceptance tests below.
+New combat.zss SHA256: 811809a60d76b58c23c332a37ee76c1aca647e00949ba760c87ea6489d064e47
+Only the one expression changed in combat.zss. Engine launch not
+independently verified here; user runtime acceptance required.
+
+--- Prior 04.0C patch log (its source hash is historical) ---
+
+THE PIT - DEVELOPMENT 04.0C MAIN - CROUCHING STUNNED
+Prerequisite: 04.0A MAIN over 03.8A.2b MAIN. Designer reported 04.0A
+working and grapple spam resolved; exact checklist/online results were
+not independently reported. 04.0B requires no patch (standing C cannot
+grapple a Prone target; crouching ground pickup remains intentional).
+Close Ikemen GO; back up existing data/pit/combat.zss and README.txt.
+Merge data/ into the game root, replacing these two files only.
+
+CONFIRMED: A fighter who is crouching at the committed stun contact
+remains crouching during grounded Stunned, including knockback. Receiver
+stateType C is the posture test (not Down input). Crouch-to-stand is
+stateType S. Airborne, Prone, and paired grapple/throw states still take
+priority. The old Stunned deadline and duration calculation are unchanged.
+Recovery samples Down: keep crouching (11) or perform the normal rise (12).
+Standing Stunned reactions continue exactly as before.
+
+Technical contract: PitGroundStunState routes grounded reactions.
+9130 crouched Stunned (physics C, movetype I, ctrl0);
+9131 crouched knockback (physics N, movetype I, ctrl0).
+Both reuse existing animation 5025, the native crouch-hit recovery pose.
+Both prototypes already contain that animation with low Clsn2 (maximum
+height 62, no attack boxes). It is a crouching hit-reaction hurtbox, not
+the exact idle-crouch box profile. No native HitDef or damage handling.
+9131 keeps the exact old 9105 movement: up to 12f slide and the original
+world direction/speed, including facing correction on another contact.
+Both release on original Stunned expiry, with slide completion required
+for 9131 as before. Standing turn, crouch turn, persistent status
+enforcement, hit reactions and blocked Power preserve appropriate pose.
+No new Combo routes, status or Chain/Brutality scaling.
+04.0A anti-grapple gate and diagnostics preserved. No character/asset/HUD
+replacement. Both peers must use the same stable v1.0.0 MAIN.
+
+CTRL+D: CROUCH STN = 0 not in a crouch stun state, 1 crouched Stunned,
+2 crouched knockback state (stays 2 through original recovery until exit).
+STN/remaining and CON-scaled duration diagnostics remain unchanged.
+
+PASS/FAIL TESTS (runtime acceptance)
+[ ] 1 Game loads both prototypes, no errors, CROUCH STN=0 at neutral.
+[ ] 2 Crouching Attack loses to eligible Defense counter; victim stays
+      crouched, STN 48 base, no voluntary action during Stunned.
+[ ] 3 Crouching participant in A/A or D/D eligible clash stays
+      crouched (30 base), standing participant retains standing reaction.
+[ ] 4 Crouching Defense blocks eligible Power; no HP/Armor loss as
+      before, still Stunned/knocked back in 9131, CROUCH STN=2.
+[ ] 5 Eligible ordinary Power hit on crouched target preserves crouch
+      and same damage, 30f base stun, 12f knockback motion.
+[ ] 6 Eligible Cutting Slash/special strike hits crouching target:
+      preserves low stance on grounded stun, same move-specific effects.
+[ ] 7 Release Down during crouch stun or slide: do not stand before
+      lock ends; after recovery normal Speed-scaled rise.
+[ ] 8 Hold Down through recovery: return to crouch with A/D available.
+[ ] 9 Press Down during standing Stunned: old standing reaction remains.
+[ ] 10 Compare short/long stun on Heavy and All-Rounder; original
+       CON scaling, max-deadline reapplication and Stamina regen preserved.
+[ ] 11 During crouched stun, eligible low hits still connect; unobscured
+       high hits that miss crouched reaction boxes still miss; no new
+       invulnerability or extra damage; keep the visual/geometry low.
+[ ] 12 Reverse P1/P2, both corners and cross-up while crouched sliding;
+       world direction remains away from committed source.
+[ ] 13 Airborne counter, Uppercut, Head Throw and Prone/ground pickup
+       still use original reactions; no stuck control or new recovery.
+[ ] 14 Repeat ordinary/counter grapples and test 04.0A cooldown,
+       unmodified hit/block/throw/route resources and Super/HUD.
+[ ] 15 KO/next round clears status, controls return normally; verify
+       synchronized online match (both PCs same MAIN, no TEST).
+Static source contracts and 25,600 modeled posture, deadline and
+direction cases passed; this is NOT Ikemen runtime or network validation.
+Baseline combat.zss SHA256:
+5df6b9d0f1a1445bb3d4c99fa53656412d72872d03167d2d8d629f400decf2b8
+New combat.zss SHA256:
+282a2454503158152fad4da8e2dfdfc49871b5f69b4d40fc64a095f295122a25
+
+--- Historical 04.0A log and future Chain decisions follow ---
+
 THE PIT - DEVELOPMENT 04.0A MAIN - ANTI-GRAPPLE SPAM
 Prerequisite: 03.8A.2b MAIN with all preceding 03.8 MAIN patches.
 Close Ikemen GO, back up data/pit/combat.zss and README.txt.
