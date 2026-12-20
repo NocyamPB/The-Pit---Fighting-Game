@@ -1,3 +1,37 @@
+THE PIT - 04.1C MAIN - BRUTALITY HUD
+Prerequisite: 04.1B MAIN (designer reported working locally).
+Close Ikemen GO. Back up and merge data/ into game root. Replace
+combat.zss, armor_bar.sff, README.txt, CHAIN_DESIGN.txt; add the new
+tools/build_brutality_hud.py authoring script. No Python needed to play.
+Install identical files on both PCs.
+
+Only visual feedback. BRUTALITY and integer live Chain count, custom
+original warm-gradient pixel art at fixed mirrored HUD anchors below
+the name row; small 8f impact pulse only on increment; hotter label
+at count >=4 (cosmetic prototype threshold, not a bonus cap).
+Underlining progress = live remaining/90, independently mirrored.
+Pause/refresh/break uses the authoritative 04.1B countdown. Hidden
+at count 0, remaining 0, non-live round, KO, or native hidden bars.
+No remapping the native Combo counter; no change to any combat math.
+
+The existing registered F10 font uses the expanded SFF; no new
+fight.def or character DEF edits. Original 15 HUD glyph nodes and
+payload are byte-identical; new glyph IDs are disjoint. The authoring
+script recreates the SFF from the exact backed-up 04.1B armor_bar.sff
+(Python 3 + Pillow, never called during the game). Back up the prior
+atlas if you plan to edit the authored art later. The asset name is
+historical; it now contains several shared resource/HUD glyphs.
+
+Baseline combat SHA256: 7955409f1ea70d59e47186f4a7111522227205a7d895da9c9bbacc6baacc88d8
+New combat SHA256: 97c03ead6bec34d40f622d35c7daad82cb50b30bc2e57f820cd1f2c33844260e
+New armor_bar.sff SHA256: 62bf3edbae6a6fc7a02d0fd106495079be64acdb8cab816508dd01dd7117eeb3
+Static checks: round-trip source diff and SFF headers and PNG data
+verified, actual engine font anchor/baseline/rendering not tested here.
+Validate both player roles, resource HUD regression, and online play.
+The art preview and scale are a prototype; calibrate placement if needed.
+
+--- 04.1B historical log follows ---
+
 THE PIT - 04.1B MAIN - CHAIN FRAMEWORK
 Prerequisite: 04.1A.1 MAIN (designer reported working locally).
 Close Ikemen GO. Back up, extract into the game root, merge data/ and

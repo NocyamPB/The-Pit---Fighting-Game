@@ -1,4 +1,4 @@
-# THE PIT - 04.1B Chain Framework (clock and progression only)
+# THE PIT - 04.1C Brutality HUD (read-only visual feedback)
 # Opt in via [Map] pit_core_version = 1 and [Files] st5 = data/pit/combat.zss.
 # Currently for human-controlled 1v1 characters sharing the Prototype state,
 # timing, animation and local-coordinate contract. NOT a complete move API.
@@ -1333,6 +1333,49 @@ call PitDrawSuperNode(1, $pitNodes, $pitPoints, $pitCapacity);
 call PitDrawSuperNode(2, $pitNodes, $pitPoints, $pitCapacity);
 call PitDrawSuperNode(3, $pitNodes, $pitPoints, $pitCapacity);
 call PitDrawSuperNode(4, $pitNodes, $pitPoints, $pitCapacity);
+
+# PIT 04.1C - one read-only BRUTALITY notification for each root.
+# F10's original 15 resource glyphs are byte-identical; N/Y/V encode
+# the custom word art, 0..9 encode digits, O/P the 4x4 underline.
+# The engine's text params render the actual number; no game-state edits.
+# Fixed anchors mirror the existing Stamina labels, below the name row.
+[Function PitDrawBrutalityHUD()]
+let pitChain = floor(map(pit_chain_count));
+let pitTime = max(0, min(90, map(pit_chain_remaining)));
+if $pitChain > 0 && $pitTime > 0 {
+    let pitAge = max(0, gameTime - map(pit_evt_last_tick));
+    let pitPulse = 0.0;
+    if map(pit_chain_last_n) = $pitChain && $pitAge < 8 {
+        let pitPulse = 1.0 - $pitAge / 8.0;
+    }
+    let pitTextScale = 1.0 + 0.12 * $pitPulse;
+    let pitDigits = 1;
+    let pitLeftNumber = $pitChain;
+    for i = 1; 9; 1 {
+        if $pitLeftNumber >= 10 {
+            let pitDigits = $pitDigits + 1;
+            let pitLeftNumber = floor($pitLeftNumber / 10.0);
+        } else {
+            break;
+        }
+    }
+    # Label 152px + a nominal 4px space + 24px per digit. The bar's
+    # width never pulses; only the label does. Fill is mirrored by side.
+    let pitWidth = 152.0 + 4.0 + 24.0 * $pitDigits;
+    let pitFill = $pitWidth * $pitTime / 90.0;
+    let pitAnchor = cond(teamSide = 1, 147, 1132);
+    let pitLeft = cond(teamSide = 1, $pitAnchor, $pitAnchor - $pitWidth);
+    let pitFillLeft = cond(teamSide = 1, $pitLeft, $pitAnchor - $pitFill);
+    text{text: "O"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 181; scale: $pitWidth / 4.0, 1.0; removetime: 1; layerno: 2; hidewithbars: 1}
+    text{text: "P"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 181; scale: $pitFill / 4.0, 1.0; removetime: 1; layerno: 2; hidewithbars: 1}
+    if $pitPulse > 0.0 {
+        text{text: "V %v"; params: $pitChain; font: F10; localcoord: 1280, 720; align: cond(teamSide = 1, 1, -1); pos: $pitAnchor, 174; scale: $pitTextScale, $pitTextScale; removetime: 1; layerno: 2; hidewithbars: 1}
+    } else if $pitChain >= 4 {
+        text{text: "Y %v"; params: $pitChain; font: F10; localcoord: 1280, 720; align: cond(teamSide = 1, 1, -1); pos: $pitAnchor, 174; scale: 1.0, 1.0; removetime: 1; layerno: 2; hidewithbars: 1}
+    } else {
+        text{text: "N %v"; params: $pitChain; font: F10; localcoord: 1280, 720; align: cond(teamSide = 1, 1, -1); pos: $pitAnchor, 174; scale: 1.0, 1.0; removetime: 1; layerno: 2; hidewithbars: 1}
+    }
+}
 
 # Palette feedback is per fighter, simulation-timed, cosmetic only.
 # Committed hit flash > steel flash > slow gray exhaustion pulse.
@@ -3461,4 +3504,10 @@ if !isHelper && map(pit_core_version) = 1 && map(pit_resources_initialized) && r
     call PitDrawArmorHUD();
     call PitDrawStaminaHUD();
     call PitDrawSuperHUD();
+}
+
+# Read-only text even in hitpause, so a frozen Chain clock can remain
+# visible. No changes to the other HUD draw path or state logic.
+ignoreHitPause if !isHelper && map(pit_core_version) = 1 && map(pit_resources_initialized) && roundState = 2 && alive && numEnemy = 1 && numPartner = 0 && (teamSide = 1 || teamSide = 2) {
+    call PitDrawBrutalityHUD();
 }

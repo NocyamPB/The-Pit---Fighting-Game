@@ -1,3 +1,52 @@
+THE PIT - 04.1C BRUTALITY HUD
+Designer accepted 04.1B locally and requested a countdown underline.
+Read-only display, completely independent of actual Brutality damage.
+The earlier 04.1B discussion used a provisional immediate actual-grip
+break rule; 04.1C preserves that exact validated implementation.
+
+DISPLAY
+Only alive initialized root fighters in the live 1v1 round and count>0,
+remaining>0. Fixed HUD side, not facing. Existing F10 bitmap atlas;
+the custom word-art sprites are N (base), Y (hotter at count>=4),
+V (increment flash), digits 0..9, O trough, P ember fill. Original
+15 sprites unchanged. Word scale 1.0, brief 8-tick 12% impact pulse
+derived from the last committed event N and event tick; no HUD state
+writes. At high count the art changes only, never modifies scaling.
+Fill width = current count's label width * clamp(remaining,0,90)/90.
+Fill remains static while timer pauses, reloads on genuine refresh,
+vanishes at reset. Both sides mirror the underline and retain upright
+left-to-right text. Rendered under the resource>Name area and hidden
+with native bars; exact placement/axis to be confirmed in engine.
+Drawing uses existing Text controllers at layer 2, removal time 1.
+The explicit ignoreHitPause draw block does not tick the clock.
+
+PASS/FAIL
+[ ] 1 Engine starts/matches load both prototype fighters.
+[ ] 2 No label when count 0 (even TIME90 after standalone A).
+[ ] 3 A+A successful continuation shows BRUTALITY 1. A-C-P successful
+      C then P shows 1 then 2. Number matches Ctrl+D CHAIN exactly.
+[ ] 4 Label briefly pulses only upon actual increment; no pulse on
+      standalone successful refresh or whiff; hotter at count 4.
+[ ] 5 Full underline at successful contact; drains proportionally with
+      TIME, freezes during recovery/hold/block pause, refills on
+      standalone successful refresher without changing the count.
+[ ] 6 Expiry/Stunned/Prone/Exhaustion/grapple/KO/round transition removes
+      both label and underline. Whiffs do not create a notification.
+[ ] 7 P1/P2 left/right fixed, readable, no inverted text when switching
+      sides, independent simultaneous counts, longer counts legible.
+[ ] 8 Text and underline not overlapping names, stamina, portraits or
+      native action notification. Native hide-bars also hides it.
+[ ] 9 All existing Armor, Stamina, exhaustion marker, Super node art
+      and values remain unchanged. No new combat/audio behavior.
+[ ] 10 Repeat prior 04.1B checklist, damage unchanged. Mirror online
+       with identical archive. No sync, FPS or visual regression.
+Native hitpause rendering not practically exercised by current
+custom combat (no native HitDef hitpause); validate when introduced.
+
+NEXT: 04.2 additive Brutality damage using committed N; not this patch.
+
+--- 04.1B current mechanics and historical event contract follow ---
+
 THE PIT - CHAIN / BRUTALITY CURRENT DESIGN
 04.1B - live Chain clock and progression, awaiting engine acceptance.
 
