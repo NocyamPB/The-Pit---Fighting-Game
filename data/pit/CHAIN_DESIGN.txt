@@ -1,3 +1,164 @@
+THE PIT - 04.2A BRUTALITY DAMAGE / PREVENTION INTEGRATION
+Designer reported 04.1C working locally. Actual latest online status
+not separately confirmed. All prior Chain/HUD rules preserved.
+
+APPROVED EQUATION
+DMG-02 raw = STR * (M + N * B/10 + E*B).
+M = authored base multiplier in decimal; B = Brutality decimal,
+N = current committed successful continuation count INCLUDING this
+event, or 0 for opener/standalone/already exhausted contact.
+E = 0, no enhancement in 04.2A. The existing guaranteed base minimum
+for malformed nonpositive Strength and non-damaging move exceptions
+are preserved. No cap or new balance tuning at this stage.
+Example A STR20 BRU200: each eligible N adds 4 raw points.
+Heavy STR30 BRU300: each eligible N adds 9 raw points.
+A missed combo input component cannot generate bonus or refresh.
+A successful non-damaging defensive continuation still gains N but
+raw remains zero. Heavy Body of Steel direct Attack counter had
+100% STR damage already and now is eligible; simple block is zero.
+
+COMMITTED RAW BUDGET
+PitEventSuccess de-duplicates by action admission serial then calls
+PitChainCredit and PitEventPlanRaw. The latter snapshots base, bonus,
+total in raw hundredths, using original move multipliers and the
+source fighter's own Strength and BRU. No raw budget from whiff, clash
+or Armor gain alone. A blocked Power's raw budget is for prevention
+only; plan is not damage application. Defense's blocked-Power contact
+is zero, even if Body of Steel. For damaging continuation the N is
+already incremented; if final-cost exhaustion or opposing committed
+reaction clears the live Chain, snapshot remains authoritative.
+PitReadCommittedRaw validates event serial matches current admitted
+serial, target, action and gameTime. A mismatch safely returns original
+unscaled base and increments MISS. Expect 0 during all normal cases.
+No duplicate credit or new damage commits. No multi-hit allocation
+yet; a future multi-hit move must allocate one bonus budget across
+its hits rather than read and apply the entire budget each time.
+
+Both A/C trade events capture their remaining committed raw budgets
+before settlement, including either leg that subsequently causes the
+other to be interrupted or exhausted. Plan both Armor/HP splits before
+either commit. Already-paid A leg or spent Shoulder Bash branch does
+not read/apply another budget. Held Uppercut/Sweep commits at actual
+connection; Head Throw at confirmed paired finisher, saves full raw
+on victim before next action can replace source snapshot. Landing uses
+unchanged stored raw, no new component, no repeated bonus.
+All existing Armor split, Prone Armor x1.25, Prone RES0, ordinary
+Resistance 0..75% to HP overflow, final half-up HP rounding/minimum
+remain unchanged. Raw bonus is not rounded to whole HP first.
+
+SUPER
+Existing actual-loss reward formulas receive actual scaled damage,
+including Armor-only and overflow; no overkill reward.
+Direct counter: defeated move never earned a continuation bonus for
+the canceled contact. Prevent original base (or opponent STR on D).
+D/P: Power succeeded with blocked contact; use actual committed raw
+plan including earned N for Strategy. Defense takes no HP/Armor loss;
+therefore no Bloodlust/Resentment from this prevented contact.
+Independent final-cost Exhaustion still breaks the Chain; actual-loss
+Super and vulnerable target snapshot semantics remain the earlier rules.
+No speculative Chain bonus for a prevented direct-counter loser.
+
+CTRL+D
+Line1 CHAIN/TIME/PAUSE/N; EVT last committed serial, K kind, MOVE;
+BREAK reason/count, DUP/BAD/MISS (all error counters expected zero).
+Line2 RAW base + bonus = total (points before Armor/Resistance).
+OUT ARM/HP are last ACTUAL outgoing loss transaction, not necessarily
+the event on line1 (e.g. a block/whiff leaves previous actual loss).
+PREV last raw prevented; PSTG theoretical prevention Strategy award
+before cap (not actual credit if Super full). Values persist until
+next applicable event or round reset. Head Throw RAW at commitment;
+actual OUT only on landing. No new event is logged on landing.
+
+EXPECTED RAW DAMAGE (unarmored, no Resistance unless noted)
+All-Rounder STR20 BRU200, Heavy STR30 BRU300:
+A basic =20/30, C basic=10/15, P basic=40/60. N0 even when live Chain.
+All-Rounder, starting Chain0:
+A+A (Cutting Slash): 20,25+4=29.
+D+C (Shoulder Bash): D0,20+4=24 if C contacts.
+D+A+P (Palm): D0,20+4=24,60+8=68 if both hit.
+A+C+P (Uppercut):20,10+4=14,55+8=63.
+D+D Dash: successful Defense may grow Chain, but raw stays 0.
+Heavy, starting Chain0:
+A+P (Pushing):30,45+9=54.
+D+C+C (Head Throw):D0,15+9=24,30+18=48 on landing.
+C+P (Sweep):15,45+9=54.
+D+P+P (Jump Kick):D0,60+9=69,75+18=93.
+D+D Steel: D0, 30+9=39 on real Attack counter; on P block raw0.
+These are per-contact raw budgets, not guaranteed combos, total HP
+loss while armored, or altered move frame data. A failed opener need
+not alter recognition of a valid continuation. Heavy vs Heavy has
+Armor100/Resistance10%; use raw debug or exhaust Armor before HP tests.
+
+04.2A PASS/FAIL CHECKLIST
+Use fresh rounds for isolated tests; compare RAW to expected, not
+cumulative life. Both slots and characters; optionally repeat in
+training with a passive partner. No user attribute edits required.
+[ ] 1 Game loads, HUD unchanged, new diagnostics visible.
+[ ] 2 With fresh round, A/C/P standalone hits remain 20/10/40 from
+      All-Rounder and 30/15/60 from Heavy. Standalone D raw0.
+[ ] 3 A+A clean All-Rounder hit sequence gives 20 and 29 raw (N0,N1);
+      whiff first A, land recognized second A still 29 raw (N1).
+[ ] 4 A-C-P gives 20/14/63 raw with N0/1/2; HP same on unarmored
+      All-Rounder. Uppercut landing adds no second hit or component.
+[ ] 5 Maintain N2 then land standalone opener: N0 raw20 while live
+      CHAIN2 remains. If subsequent A-C-P succeeds before timeout,
+      C N3=22 and P N4=71. If expired expected N1/N2 instead.
+[ ] 6 A whiff does not change last RAW event or gain bonus; whiff
+      with prior Chain does not refresh, and no damage on whiff.
+[ ] 7 Heavy A-P=30/54 raw, D-C-C=0/24/48 raw, C-P=15/54,
+      D-P-P=0/69/93 raw. Genuine Body of Steel D+D counter=39 raw;
+      non-contact Armor grant alone no new raw/Chain; ordinary block0.
+[ ] 8 Other All-Rounder routes D-C=0/24, D-A-P=0/24/68; defensive
+      Dash successful block/counter still zero raw. All 10 routes.
+[ ] 9 All-Rounder A+A against fresh Heavy Armor100 reduces Armor by
+      20 then 29 to 51 (HP unchanged). Full armor absorption still
+      earns continuation. A-C-P against fresh Heavy uses 97 Armor.
+[ ] 10 Overflow: with 10 Armor and 29 raw, Armor loss10, 19 raw
+       remainder vs RES10 -> HP17. Without Armor, RES10 -> HP26.
+       Prone retains existing x1.25 Armor loss and RES0. Crouch hits,
+       air hits and ground pickup unscaled when standalone.
+[ ] 11 D/P block of Heavy A-P finisher N1: RAW45+9=54 on Heavy,
+       defense PREV54 PSTG27 (50%) and no HP/Armor damage on block.
+       Both prior Chains preserved unless independent interruption.
+       Block standalone Heavy P -> PREV60 PSTG30.
+[ ] 12 A defeats same Heavy Pushing finisher before contact: PREV45
+       PSTG22.5 only, Heavy earns no N or new RAW. Winner can earn
+       its own N if valid continuation. C countering D still uses
+       opponent STR for prevention, even Body of Steel.
+[ ] 13 Attack/Control neutral including both continuations: each
+       applies its own RAW once. Mirror slots; immediate victim
+       grapple/Stun break does not erase already planned bonus.
+       Previously spent Attack leg cannot be paid a second time.
+[ ] 14 Same-action clashes grant no damage or bonus. Knockback/Stun/
+       Prone/Exhaustion interruptions and D/P exception unchanged.
+[ ] 15 If action entry triggers exhaustion, N0 raw base on later hit.
+       If final contact cost exhausts, committed bonus still applies
+       once, live Chain resets. Exhausted successes remain unscaled.
+[ ] 16 Heavy Head Throw planned N2 raw48 at commitment, not on input
+       alone. On landing damage once even if source later loses Chain;
+       no duplicate component or new snapshot at landing.
+[ ] 17 Check actual-loss Super: e.g. A N1 Slash 29 HP on A -> BL14.5,
+       RNT14.5 if not vulnerable, if capacity permits. Armor-only
+       29 -> BL7.25 on A, RNT14.5 on Heavy, depending caps. Existing
+       vulnerable reward, Strategy drain/grants/Prone unchanged.
+[ ] 18 Lethal and simultaneous lethal interactions: no overkill
+       Super; no double hit, duplicate event, phantom N or plan MISS.
+[ ] 19 Round reset clears Chain, raw snapshots/prevention/error
+       diagnostics; Super carryover unchanged.
+[ ] 20 Online same files both PCs. Test Armor overflow, direct counter,
+       D/P, A/C trade, throw, and exhaustion for both roles and rounds.
+       No desync; any DUP/BAD/MISS nonzero report reproduction + debug.
+
+BALANCE RISKS FOR 04.3 (not adjustments)
+Heavy receives +9/component vs +4 All-Rounder. Calculate and playtest
+pressure and stamina economics before changing caps. Long Chains can
+scale raw damage and actual-loss Super rapidly; defensive Strategy
+benefits from genuinely prevented successful blocked damage. Watch
+safe Armor farming routes, final-cost exhaustion and trade pressure.
+No balancing or new status/enhancement effects in this patch.
+
+--- 04.1C HUD design and historical 04.1B/04.1A contracts follow ---
+
 THE PIT - 04.1C BRUTALITY HUD
 Designer accepted 04.1B locally and requested a countdown underline.
 Read-only display, completely independent of actual Brutality damage.

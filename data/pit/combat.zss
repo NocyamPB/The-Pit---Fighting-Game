@@ -1,4 +1,4 @@
-# THE PIT - 04.1C Brutality HUD (read-only visual feedback)
+# THE PIT - 04.2A Brutality damage and prevention (additive, committed N)
 # Opt in via [Map] pit_core_version = 1 and [Files] st5 = data/pit/combat.zss.
 # Currently for human-controlled 1v1 characters sharing the Prototype state,
 # timing, animation and local-coordinate contract. NOT a complete move API.
@@ -389,7 +389,7 @@ let ret = floor($points * 10000 + 0.5) / 10000.0;
 let pitMax = max(0, (playerID($targetID),const(pit_stamina_max)));
 let ret = min($pitMax, max(20, 0.30 * $pitMax));
 
-# PIT 04.1B - live Chain lifecycle; no reads from current damage code.
+# PIT 04.1B - live Chain lifecycle; committed event N feeds 04.2A.
 # Active window can exist with count 0 (successful opener/standalone).
 # Break never clears the last committed event's bonus snapshot. That
 # action's damage contract survives a later interrupt or success cost.
@@ -546,7 +546,7 @@ if $action = 8 {
 # a basic category; 5 Head Throw; 6/7/8 are variant-cost categories.
 # Snapshot true recognized continuation at admission, not mutable prefix
 # or Stamina-settlement status. Future Chains consume committed events.
-# Chain lifecycle consumes genuine events; damage remains independent.
+# Chain lifecycle and damage plan consume only genuine committed events.
 [Function PitEventAdmit(targetID, ticket)]
 let pitMove = (playerID($targetID),map(pit_combo_move));
 if $ticket = 5 {
@@ -557,6 +557,85 @@ mapSet{map: "pit_evt_action"; value: $pitAction; redirectID: $targetID}
 mapSet{map: "pit_evt_move"; value: $pitMove; redirectID: $targetID}
 mapSet{map: "pit_evt_cont"; value: (playerID($targetID),map(pit_evt_pending_cont)); redirectID: $targetID}
 mapSet{map: "pit_evt_pending_cont"; value: 0; redirectID: $targetID}
+
+# PIT 03.3A: plan raw damage -> Armor -> Resistance on Health overflow.
+# Amounts in hundredths of a point until the Health rounding step.
+# Action: 1 Attack, 2 Defense, 3 Control, 4 Power.
+# Existing 100/0/50/200% multipliers. For a damaging move with malformed
+# zero/negative STR, preserve 03.2's guaranteed minimum by routing one raw
+# point through Armor first. A true zero-damage action stays zero.
+[Function PitBasicRawDamage(action, strength) ret]
+let pitMultiplierPct = cond($action = 1, 100, cond($action = 3, 50, cond($action = 4, 200, 0)));
+let ret = max(0, $strength) * $pitMultiplierPct;
+if $pitMultiplierPct > 0 && $ret <= 0 {
+    let ret = 100;
+}
+
+[Function PitMoveRawDamage(sourceID, action, strength) ret]
+let ret = call PitBasicRawDamage($action, $strength);
+let pitVariant = call PitComboVariant($sourceID, $action);
+if $pitVariant = 1 {
+    let ret = max(100, $strength * 125);
+} else if $pitVariant = 3 {
+    let ret = max(100, $strength * 100);
+} else if $pitVariant >= 4 {
+    let pitPct = cond($pitVariant = 4, 100, cond($pitVariant = 5 || $pitVariant = 6, 150, cond($pitVariant = 7, 300, cond($pitVariant = 8, 275, 250))));
+    let ret = max(100, $strength * $pitPct);
+}
+
+# PIT 04.2A - one immutable raw budget per genuine committed action.
+# DMG-02: STR*(M + n*B/10 + E*B), E=0 until Development 06.
+# Stored percentages are whole points (B_pct=200 means B=2.0).
+# In hundredths: additive bonus = STR * B_pct * n / 10.
+# Base keeps existing minimum and authored multiplier; zero stays zero.
+[Function PitBrutalityBonusRaw(baseRaw, strength, brutalityPct, n) ret]
+let ret = 0;
+if $baseRaw > 0 && $n > 0 {
+    let ret = max(0, $strength) * max(0, $brutalityPct) * $n / 10.0;
+}
+
+# Plan ONCE at the event commit, AFTER ChainCredit has incremented N
+# but before Stamina settlement, state changes, or either trade leg.
+# A successfully blocked Power carries its earned raw prevention budget
+# (kind5); Defense's actual block is zero (kind3), even Body of Steel.
+# Head Throw's admitted variant10 uses its existing 100% base, not C 50%.
+# The raw budget is an event snapshot, not a second hit or damage commit.
+[Function PitEventPlanRaw(sourceID)]
+let pitAction = (playerID($sourceID),map(pit_evt_last_action));
+let pitMove = (playerID($sourceID),map(pit_evt_last_move));
+let pitKind = (playerID($sourceID),map(pit_evt_last_kind));
+let pitStrength = (playerID($sourceID),const(pit_strength));
+let pitBase = call PitMoveRawDamage($sourceID, $pitAction, $pitStrength);
+if $pitMove = 10 {
+    let pitBase = max(100, $pitStrength * 100);
+}
+if $pitKind = 3 {
+    let pitBase = 0;
+}
+let pitN = (playerID($sourceID),map(pit_chain_last_n));
+let pitBonus = call PitBrutalityBonusRaw($pitBase, $pitStrength, (playerID($sourceID),const(pit_brutality_pct)), $pitN);
+mapSet{map: "pit_evt_raw_base"; value: $pitBase; redirectID: $sourceID}
+mapSet{map: "pit_evt_raw_bonus"; value: $pitBonus; redirectID: $sourceID}
+mapSet{map: "pit_evt_raw_total"; value: $pitBase + $pitBonus; redirectID: $sourceID}
+
+# Read a committed event budget only for the same admitted action, target,
+# category and simulation tick. Never use the live Chain, a later action's
+# N, or a prior contact. Fail safely to the original unscaled raw budget
+# and record MISS (expected 0); the owner branch still owns damage commit.
+# Delayed Head Throw copies this budget to its victim on commitment and
+# landing uses the existing stored ticket, never this getter again.
+[Function PitReadCommittedRaw(sourceID, targetID, action, fallbackRaw) ret]
+let ret = $fallbackRaw;
+let pitSerial = (playerID($sourceID),map(pit_evt_last_serial));
+if $pitSerial > 0 && $pitSerial = (playerID($sourceID),map(pit_sta_actions)) && (playerID($sourceID),map(pit_evt_last_target)) = $targetID && (playerID($sourceID),map(pit_evt_last_action)) = $action && (playerID($sourceID),map(pit_evt_last_tick)) = gameTime {
+    let ret = (playerID($sourceID),map(pit_evt_raw_total));
+} else {
+    mapAdd{map: "pit_bru_plan_miss"; value: 1; redirectID: $sourceID}
+}
+
+[Function PitCommittedMoveRaw(sourceID, targetID, action, strength) ret]
+let pitFallback = call PitMoveRawDamage($sourceID, $action, $strength);
+let ret = call PitReadCommittedRaw($sourceID, $targetID, $action, $pitFallback);
 
 # Committed opponent interaction only; NOT tied to Stamina settlement,
 # HP loss, collision candidates, or attachment/status/Armor rewards.
@@ -586,6 +665,7 @@ if roundState = 2 && $sourceID != $targetID && playerIDExist($sourceID) && playe
             mapAdd{map: "pit_evt_total"; value: 1; redirectID: $sourceID}
             mapAdd{map: "pit_evt_cont_total"; value: $pitCont; redirectID: $sourceID}
             call PitChainCredit($sourceID, $pitCont);
+            call PitEventPlanRaw($sourceID);
         } else {
             mapAdd{map: "pit_evt_duplicate"; value: 1; redirectID: $sourceID}
         }
@@ -816,31 +896,8 @@ if $pitRate = 1 && !map(pit_combo_move) {
     }
 }
 
-# PIT 03.3A: plan raw damage -> Armor -> Resistance on Health overflow.
-# Amounts in hundredths of a point until the Health rounding step.
-# Action: 1 Attack, 2 Defense, 3 Control, 4 Power.
-# Existing 100/0/50/200% multipliers. For a damaging move with malformed
-# zero/negative STR, preserve 03.2's guaranteed minimum by routing one raw
-# point through Armor first. A true zero-damage action stays zero.
-[Function PitBasicRawDamage(action, strength) ret]
-let pitMultiplierPct = cond($action = 1, 100, cond($action = 3, 50, cond($action = 4, 200, 0)));
-let ret = max(0, $strength) * $pitMultiplierPct;
-if $pitMultiplierPct > 0 && $ret <= 0 {
-    let ret = 100;
-}
-
-[Function PitMoveRawDamage(sourceID, action, strength) ret]
-let ret = call PitBasicRawDamage($action, $strength);
-let pitVariant = call PitComboVariant($sourceID, $action);
-if $pitVariant = 1 {
-    let ret = max(100, $strength * 125);
-} else if $pitVariant = 3 {
-    let ret = max(100, $strength * 100);
-} else if $pitVariant >= 4 {
-    let pitPct = cond($pitVariant = 4, 100, cond($pitVariant = 5 || $pitVariant = 6, 150, cond($pitVariant = 7, 300, cond($pitVariant = 8, 275, 250))));
-    let ret = max(100, $strength * $pitPct);
-}
-
+# Base raw damage helpers are defined before PitEventSuccess.
+# Mitigation remains in the existing shared Armor/Health planners.
 # Standard eligible basic damage: Armor absorbs the exact available raw damage,
 # unaffected by Resistance. A half point can be absorbed without rounding.
 # A future explicitly Armor-bypassing source may instead plan zero Armor loss.
@@ -916,14 +973,25 @@ if $basePoints > 0 && playerIDExist($targetID) && (playerID($targetID),map(pit_c
     }
 }
 
-# Reward the winning branch once, using the defeated move's raw damage
-# (PitMoveRawDamage returns hundredths). Defense uses opponent STR
-# instead, even when the lost move is Body of Steel.
-[Function PitSuperPrevention(winnerID, loserID, loserAction)]
+# Prevention (04.2A): a directly countered loser has no committed hit,
+# therefore only the original base raw was prevented. For neutral D/P,
+# Power DID achieve blocked contact, including any legitimate N; its
+# immutable raw budget is what Defense prevented. A defeated D always
+# uses opponent STR as before (including Body of Steel).
+[Function PitSuperPrevention(winnerID, loserID, loserAction, blockedContact)]
 if $winnerID != $loserID && playerIDExist($winnerID) && playerIDExist($loserID) {
     let pitStrength = max(0, (playerID($loserID),const(pit_strength)));
     let pitRaw = call PitMoveRawDamage($loserID, $loserAction, $pitStrength);
+    if $blockedContact && $loserAction != 2 {
+        if (playerID($loserID),map(pit_evt_last_kind)) = 5 {
+            let pitRaw = call PitReadCommittedRaw($loserID, $winnerID, $loserAction, $pitRaw);
+        } else {
+            mapAdd{map: "pit_bru_plan_miss"; value: 1; redirectID: $loserID}
+        }
+    }
     let pitPrevented = cond($loserAction = 2, $pitStrength, $pitRaw / 100.0);
+    mapSet{map: "pit_bru_prev_raw"; value: $pitPrevented; redirectID: $winnerID}
+    mapSet{map: "pit_bru_prev_stg"; value: $pitPrevented * max(0, (playerID($winnerID),const(pit_strategy_pct))) / 100.0; redirectID: $winnerID}
     call PitSuperStrategy($winnerID, $pitPrevented, 1);
 }
 
@@ -1594,7 +1662,7 @@ if $pitVictim > 0 && playerIDExist($pitVictim) && (playerID($pitVictim),alive) &
     let pitPhase = call PitBasicPhase(4, time, $pitRate, ID);
     if $pitPhase = 2 {
         call PitEventSuccess(ID, $pitVictim, 6);
-        let pitRaw = call PitMoveRawDamage(ID, 4, const(pit_strength));
+        let pitRaw = call PitCommittedMoveRaw(ID, $pitVictim, 4, const(pit_strength));
         let pitArmor = call PitPlanArmorDamage($pitRaw, (playerID($pitVictim),map(pit_armor_current)), 0);
         let pitHP = call PitPlanHealthDamage($pitRaw, $pitArmor, (playerID($pitVictim),const(pit_resistance_pct)), 0);
         map(pit_basic_spent) := 1;
@@ -2229,6 +2297,7 @@ if !alive || roundState != 2 {
     map(pit_sta_pending) := 5;
     call PitStaminaFlush(ID);
     call PitEventSuccess(ID, (p2,ID), 6);
+    let pitThrowRaw = call PitReadCommittedRaw(ID, (p2,ID), 3, max(100, const(pit_strength) * 100));
     call PitStaminaSettle(ID);
     map(pit_dcc_stun_base) := cond(map(pit_dcc_d_success), 90, 30);
     map(pit_dcc_stage) := 0;
@@ -2237,7 +2306,7 @@ if !alive || roundState != 2 {
     # is independent of the thrower's eventual recovery or next action.
     mapSet{map: "pit_throw_source"; value: ID; redirectID: (p2,ID)}
     mapSet{map: "pit_throw_base"; value: map(pit_dcc_stun_base); redirectID: (p2,ID)}
-    mapSet{map: "pit_throw_raw"; value: max(100, const(pit_strength) * 100); redirectID: (p2,ID)}
+    mapSet{map: "pit_throw_raw"; value: $pitThrowRaw; redirectID: (p2,ID)}
     map(pit_throw_released) := 0;
     map(pit_throw_turned) := 0;
     selfState{value: 9112; ctrl: 0; redirectID: (p2,ID)}
@@ -2734,6 +2803,12 @@ if !isHelper && map(pit_core_version) = 1 && (roundState < 2 || !map(pit_resourc
     map(pit_evt_duplicate) := 0;
     map(pit_evt_invalid) := 0;
     map(pit_evt_last_tick) := -1;
+    map(pit_evt_raw_base) := 0;
+    map(pit_evt_raw_bonus) := 0;
+    map(pit_evt_raw_total) := 0;
+    map(pit_bru_plan_miss) := 0;
+    map(pit_bru_prev_raw) := 0;
+    map(pit_bru_prev_stg) := 0;
     map(pit_chain_count) := 0;
     map(pit_chain_remaining) := 0;
     map(pit_chain_tick) := -1;
@@ -3034,7 +3109,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
             if $pitOwnIntercept || ($pitOwnPhase = 2 && ($pitOut || ($pitOtherPhase = 2 && $pitRed) || ($pitOwnAction = 2 && $pitOtherPhase = 2 && $pitIn))) {
                 # Winner supplies Strength; loser supplies Armor and Resistance.
                 call PitEventSuccess(ID, $pitOtherID, 2);
-                let pitCounterRaw = call PitMoveRawDamage(ID, $pitOwnAction, $pitOwnStrength);
+                let pitCounterRaw = call PitCommittedMoveRaw(ID, $pitOtherID, $pitOwnAction, $pitOwnStrength);
                 let pitCounterArmor = call PitPlanArmorDamage($pitCounterRaw, $pitOtherArmor, $pitOtherProne);
                 let pitCounterDamage = call PitPlanHealthDamage($pitCounterRaw, $pitCounterArmor, $pitOtherResistance, $pitOtherProne);
                 map(pit_counter_winner_action) := $pitOwnAction;
@@ -3048,7 +3123,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                 mapAdd{map: "pit_counter_losses"; value: 1; redirectID: $pitOtherID}
 
                 # Commit once. Control wins by grappling, Power by disruption.
-                call PitSuperPrevention(ID, $pitOtherID, $pitOtherAction);
+                call PitSuperPrevention(ID, $pitOtherID, $pitOtherAction, 0);
                 call PitStaminaSettle(ID);
                 if $pitOwnAction = 2 {
                     call PitDccMarkBlock(ID, 0);
@@ -3182,14 +3257,25 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                     let pitControlResistance = cond($pitOwnAction = 3, $pitOwnResistance, $pitOtherResistance);
                     let pitAttackTargetArmor = cond($pitOwnAction = 1, $pitOtherArmor, $pitOwnArmor);
                     let pitControlTargetArmor = cond($pitOwnAction = 3, $pitOtherArmor, $pitOwnArmor);
-                    let pitAttackRaw = call PitMoveRawDamage(cond($pitOwnAction = 1, ID, $pitOtherID), 1, $pitAttackStrength);
+                    let pitAttackID = cond($pitOwnAction = 1, ID, $pitOtherID);
                     let pitControlID = cond($pitOwnAction = 3, ID, $pitOtherID);
-                    let pitControlRaw = call PitMoveRawDamage($pitControlID, 3, $pitControlStrength);
+                    let pitAttackPaid = cond($pitOwnAction = 1, map(pit_basic_spent), (p2,map(pit_basic_spent)));
+                    let pitShoulderSpent = (playerID($pitControlID),map(pit_combo_move)) = 4 && (playerID($pitControlID),map(pit_basic_spent));
+                    # The original branch does not apply an already-paid leg.
+                    # Only read genuine new events; neither stale budget
+                    # nor a suppressed Shoulder's plan can consume BRU.
+                    let pitAttackRaw = 0;
+                    let pitControlRaw = 0;
+                    if !$pitShoulderSpent {
+                        if !$pitAttackPaid {
+                            let pitAttackRaw = call PitCommittedMoveRaw($pitAttackID, $pitControlID, 1, $pitAttackStrength);
+                        }
+                        let pitControlRaw = call PitCommittedMoveRaw($pitControlID, $pitAttackID, 3, $pitControlStrength);
+                    }
                     let pitAttackArmor = call PitPlanArmorDamage($pitAttackRaw, $pitAttackTargetArmor, 0);
                     let pitControlArmor = call PitPlanArmorDamage($pitControlRaw, $pitControlTargetArmor, 0);
                     let pitAttackDamage = call PitPlanHealthDamage($pitAttackRaw, $pitAttackArmor, $pitControlResistance, 0);
                     let pitControlDamage = call PitPlanHealthDamage($pitControlRaw, $pitControlArmor, $pitAttackResistance, 0);
-                    let pitAttackPaid = cond($pitOwnAction = 1, map(pit_basic_spent), (p2,map(pit_basic_spent)));
                     # Both directions were planned first. Align both before
                     # either transaction (including simultaneous lethal trade).
                     call PitFaceOnContact(ID, $pitOtherID);
@@ -3197,14 +3283,12 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                     map(pit_neutral_last_damage) := cond($pitOwnAction = 1, $pitControlDamage, cond($pitAttackPaid, 0, $pitAttackDamage));
                     mapSet{map: "pit_neutral_last_damage"; value: cond($pitOwnAction = 1, cond($pitAttackPaid, 0, $pitAttackDamage), $pitControlDamage); redirectID: $pitOtherID}
                     if !$pitAttackPaid {
-                        let pitAttackID = cond($pitOwnAction = 1, ID, $pitOtherID);
                         let pitGripID = cond($pitOwnAction = 1, $pitOtherID, ID);
                         if (playerID($pitAttackID),map(pit_combo_move)) = 1 {
                             call PitStun($pitGripID, 12);
                         }
                     }
                     if (playerID($pitControlID),map(pit_combo_move)) = 4 {
-                        let pitAttackID = cond($pitOwnAction = 1, ID, $pitOtherID);
                         if !(playerID($pitControlID),map(pit_basic_spent)) {
                             if !$pitAttackPaid {
                                 call PitApplyDamage($pitAttackID, $pitControlID, $pitAttackArmor, $pitAttackDamage);
@@ -3258,7 +3342,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                     playSnd{value: F 6, 0; channel: 5}
                     if $pitOwnAction = 2 {
                         let pitSaveD = map(pit_combo_prefix) = 2 && !$pitOwnMove;
-                        call PitSuperPrevention(ID, $pitOtherID, $pitOtherAction);
+                        call PitSuperPrevention(ID, $pitOtherID, $pitOtherAction, 1);
                         call PitDccMarkBlock(ID, 1);
                         call PitFaceOnContact($pitOtherID, ID);
                         let pitImmune = call PitComboKnockbackImmune(ID);
@@ -3275,7 +3359,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                         changeState{value: $pitReaction; ctrl: 0}
                     } else {
                         let pitSaveD = (p2,map(pit_combo_prefix)) = 2 && !$pitOtherMove;
-                        call PitSuperPrevention($pitOtherID, ID, $pitOwnAction);
+                        call PitSuperPrevention($pitOtherID, ID, $pitOwnAction, 1);
                         call PitDccMarkBlock($pitOtherID, 1);
                         call PitFaceOnContact(ID, $pitOtherID);
                         let pitImmune = call PitComboKnockbackImmune($pitOtherID);
@@ -3308,7 +3392,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
             let pitCanGrip = ($pitGroundTarget || ($pitOtherProne && $pitOwnState = 9303)) && $pitOtherState != 9102 && $pitOtherState != 9103 && !$pitReleaseProtected && $pitOwnGripReady;
             if !$pitWaitWinner && !($pitOtherComplex && $pitOtherPhase = 2 && $pitIn && !(p2,map(pit_basic_spent))) && ($pitOwnAction != 3 || $pitOwnMove = 4 || $pitCanGrip) && ((p2,stateType != L) || ($pitOtherProne && $pitOutAllowed)) && $pitOtherState != 9102 && $pitOtherState != 9103 && $pitOtherState != 9111 && $pitOtherState != 9112 && $pitOtherState != 9114 && $pitOtherState != 9720 && map(pit_combo_grip) = 0 {
                 call PitEventSuccess(ID, $pitOtherID, cond($pitOwnAction = 3 && $pitOwnMove != 4, 4, 1));
-                let pitBasicRaw = call PitMoveRawDamage(ID, $pitOwnAction, $pitOwnStrength);
+                let pitBasicRaw = call PitCommittedMoveRaw(ID, $pitOtherID, $pitOwnAction, $pitOwnStrength);
                 let pitBasicArmor = call PitPlanArmorDamage($pitBasicRaw, $pitOtherArmor, $pitOtherProne);
                 let pitBasicDamage = call PitPlanHealthDamage($pitBasicRaw, $pitBasicArmor, $pitOtherResistance, $pitOtherProne);
                 call PitFaceOnContact(ID, $pitOtherID);
@@ -3492,10 +3576,10 @@ if !isHelper && map(pit_core_version) = 1 {
     appendToClipboard{text: "\nSUPER %v/%v | NODES %v/%v | BL %v | RNT %v"; params: map(pit_super_units) / 10000.0, const(pit_super_max), floor(map(pit_super_units) / 1000000.0), floor(const(pit_super_max) / 100.0), map(pit_super_bl_units) / 10000.0, map(pit_super_rnt_units) / 10000.0}
     appendToClipboard{text: "\nSTG %v | WHY %v | PAID %v | REQ %v"; params: map(pit_super_stg_units) / 10000.0, map(pit_super_stg_reason), map(pit_super_stg_last_units) / 10000.0, map(pit_super_stg_requested_units) / 10000.0}
 }
-# 04.1B: show compact event and live Chain diagnostics in the trailing lines.
+# 04.2A: show Chain and latest committed raw budget in trailing lines.
 if !isHelper && map(pit_core_version) = 1 {
-    appendToClipboard{text: "\nEVT ID %v ACT %v MOVE %v CONT %v | OK %v/%v | DUP %v BAD %v"; params: map(pit_sta_actions), map(pit_evt_action), map(pit_evt_move), map(pit_evt_cont), map(pit_evt_total), map(pit_evt_cont_total), map(pit_evt_duplicate), map(pit_evt_invalid)}
-    appendToClipboard{text: "\nCHAIN %v | TIME %v/90 | PAUSE %v | N %v | PEAK %v | BREAK %v/%v | EVT %v K %v C %v E %v"; params: map(pit_chain_count), map(pit_chain_remaining), map(pit_chain_pause), map(pit_chain_last_n), map(pit_chain_peak), map(pit_chain_break), map(pit_chain_breaks), map(pit_evt_last_serial), map(pit_evt_last_kind), map(pit_evt_last_cont), map(pit_evt_last_exh)}
+    appendToClipboard{text: "\nCHAIN %v TIME %v/90 PAUSE %v N %v | EVT %v K %v MOVE %v | BREAK %v/%v | DUP %v BAD %v MISS %v"; params: map(pit_chain_count), map(pit_chain_remaining), map(pit_chain_pause), map(pit_chain_last_n), map(pit_evt_last_serial), map(pit_evt_last_kind), map(pit_evt_last_move), map(pit_chain_break), map(pit_chain_breaks), map(pit_evt_duplicate), map(pit_evt_invalid), map(pit_bru_plan_miss)}
+    appendToClipboard{text: "\nRAW %v + %v = %v | OUT ARM %v HP %v | PREV %v PSTG %v"; params: map(pit_evt_raw_base) / 100.0, map(pit_evt_raw_bonus) / 100.0, map(pit_evt_raw_total) / 100.0, map(pit_armor_out_actual), map(pit_damage_out_actual), map(pit_bru_prev_raw), map(pit_bru_prev_stg)}
 }
 
 # Preliminary 1v1 Armor HUD; draw only for initialized root players in a

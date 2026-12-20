@@ -1,3 +1,47 @@
+THE PIT - 04.2A MAIN - ADDITIVE BRUTALITY DAMAGE
+Prerequisite: 04.1C MAIN (designer reported locally working).
+Close Ikemen GO; back up; extract into root and merge data/.
+Only combat.zss, README.txt and CHAIN_DESIGN.txt replaced.
+Keep the 04.1C armor_bar.sff and HUD authoring script. Both online
+players must install identical files. No change to character constants.
+
+DMG-02 additive equation, current eligible continuation included in N:
+raw = STR * (M + N * B / 10 + E * B); E=0 until Development 06.
+B is decimal Brutality, e.g. 200% = 2.0. Whole-point BRU_pct constants
+converted via raw hundredth bonus = STR * BRU_pct * N / 10.
+No change to old multipliers or minimum, zero damage stays zero.
+Successful block is zero damage; Body of Steel direct counter is
+damaging as before. Standalone/openers refresh but use N0. Whiffs,
+clashes, unchallenged Armor grants do not plan new raw.
+
+One immutable event budget is planned after Chain credit and before
+settlement/reaction; ordinary/direct/paired and neutral trade legs use
+it with serial/target/category/tick guard. Head Throw copies budget to
+victim's existing delayed landing ticket before final Stamina charge.
+Final-cost Exhaustion or opposing interruption cannot retroactively
+erase committed bonus; entering Exhaustion before contact means N0.
+Stale or invalid getter falls back to base and records MISS (expect 0).
+No future multi-hit implementation; future hits must share this budget.
+
+Strategy prevention: direct-counter loser did not succeed, so original
+base raw only. D/P Power contact is a successful event, so Defense
+prevents the committed Brutality-scaled budget without taking damage.
+Defeated Defense continues using opponent STR regardless of variant.
+Actual losses (Health/Armor) still drive Bloodlust/Resentment and
+vulnerable-hit Strategy; no change to Stamina, Armor, Resistance,
+Prone, caps, combos, statuses, Chain/HUD, or base Super award formulas.
+
+Baseline SHA256: 97c03ead6bec34d40f622d35c7daad82cb50b30bc2e57f820cd1f2c33844260e
+New combat.zss SHA256: 2e54abe09698f15bcc9154225bf60227072da7e159d451ae9d1631079c917c7a
+Static verification: reversible targeted edits, unchanged damage
+commit/mitigation, base multipliers, Chain, Stamina and Super functions,
+unchanged delayed landing, all eight success call sites retained.
+Reference-model: 1037713 cases and 19 prototype route expectations.
+This is not engine execution; startup, playtest and online pending.
+See CHAIN_DESIGN.txt for exact expectations and checklist.
+
+--- 04.1C historical log follows ---
+
 THE PIT - 04.1C MAIN - BRUTALITY HUD
 Prerequisite: 04.1B MAIN (designer reported working locally).
 Close Ikemen GO. Back up and merge data/ into game root. Replace
