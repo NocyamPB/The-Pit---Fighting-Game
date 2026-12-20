@@ -19,10 +19,13 @@ ACTIVE IN 03.8A.1:
   or generation is routed into Super.
 - Existing planned reset: new match empty, preserve between rounds.
   Round-start Armor and Health restoration do not generate Super.
-- 03.8A.1b HUD: 18px tall framed gold nodes on a dedicated row below
-  round-win icons and fighter names. Only complete 100-point nodes glow
-  (120-tick cycle); label SUPER but no numerical overlay. Native powerbar
+- 03.8A.2a HUD: compact 290px-wide top row between each portrait and
+  WINS. 18px tall framed gold nodes; SUPER centered beneath. Health,
+  Armor and Stamina move down 8 HUD units together. Portraits, names,
+  timer and win indicators unchanged. Only complete 100-point nodes
+  glow (120-tick cycle); exact values in Ctrl+D only. Native Powerbar
   stays hidden; stock fighters and team modes are not supported.
+  Designer reports Strategy working; revised layout awaiting local test.
 - Super only accumulates. Spending/enhancement/ultimates remain deferred.
 
 ACTIVE IN 03.8A.2:

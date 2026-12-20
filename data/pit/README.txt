@@ -1,3 +1,32 @@
+THE PIT - 03.8A.2a MAIN - COMPACT TOP HUD / DOCUMENTATION CHECKPOINT
+Prerequisite: 03.8A.2 MAIN, NOT TEST. Close Ikemen GO; back up; merge
+data/ into root and replace the four named files. No chars/ replacement.
+If TEST installed, restore 03.8A.2 MAIN before applying this patch.
+
+Changes: native single-fight LifeBar y40 -> 48; all Armor/Stamina
+overlay elements shift +8 together. Super nodes x147..437 / 842..1132;
+frame baseline y20, interior y18, SUPER caption centered below at y38
+(1280x720 HUD). Retains original 18px thickness, metal frames, glow,
+100-point nodes, mirrored inward-to-outward filling and debug values.
+No changes to combat, tick logic, resources, move data, glyphs, sounds,
+timer, portraits, fighter names, or native win indicators.
+
+Acceptance: 03.8A.2 Strategy reported working; 03.8A.2a HUD not yet
+runtime-validated. Validate:
+[ ] Both fighters load, empty/partial/full nodes (4/3); all full nodes glow.
+[ ] Super fits between portrait and WINS; caption within its own row;
+    Health, Armor and Stamina remain aligned. Both native round icons
+    visible after a round win and full fighter names unchanged.
+[ ] Reverse slots, mirror match, windowed/fullscreen, both stages;
+    hide bars, next round Super carry-over, new match empty.
+[ ] Exhausted orange + threshold marker stays aligned; gray fighter pulse.
+[ ] Heavy starts with 100 Armor; Armor strip tracks actual remaining pool.
+[ ] Basic hits and a Strategy event still award expected amounts;
+    normal moves, combos, Prone and Exhaustion unchanged.
+[ ] Both PCs same MAIN before any online play; no TEST fixture.
+Static geometry and patch scope verified, engine validation is local.
+
+--- Previous development log (historical; current HUD overrides) ---
 THE PIT - 03.8A.2 MAIN - STRATEGY GENERATION
 Prerequisite: 03.8A.1 MAIN, preferably validate/commit 03.8A.1b HUD first.
 Close engine. Back up. Merge data/ into the game root and replace named

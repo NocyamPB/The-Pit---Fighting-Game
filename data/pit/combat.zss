@@ -1074,7 +1074,7 @@ if $pitHudArmor > 0 {
         font: F10;
         localcoord: 1280, 720;
         align: 1;
-        pos: cond(teamSide = 1, 578 - $pitHudWidth, 701), 62;
+        pos: cond(teamSide = 1, 578 - $pitHudWidth, 701), 70;
         scale: $pitHudWidth / 4.0, 1.25;
         removetime: 1;
         layerno: 2;
@@ -1088,7 +1088,7 @@ text{
     bank: 0;
     localcoord: 1280, 720;
     align: cond(teamSide = 1, 1, -1);
-    pos: cond(teamSide = 1, 147, 1132), 78;
+    pos: cond(teamSide = 1, 147, 1132), 86;
     scale: 0.65, 0.65;
     color: 220, 224, 232, 256;
     removetime: 1;
@@ -1108,52 +1108,52 @@ let pitUnlock = call PitExhaustionThreshold(ID);
 let pitMarkerX = cond(teamSide = 1, 578 - 431.0 * $pitUnlock / $pitMax, 701 + 431.0 * $pitUnlock / $pitMax);
 if map(pit_exhausted) {
     # Dark red trough communicates Exhaustion even at zero/negative fill.
-    text{text: "X"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 91; scale: 107.75, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+    text{text: "X"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 99; scale: 107.75, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
     if $pitWidth > 0 {
-        text{text: "E"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillX, 91; scale: $pitWidth / 4.0, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+        text{text: "E"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillX, 99; scale: $pitWidth / 4.0, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
     }
-    text{text: "T"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitMarkerX - 1, 89; scale: 0.5, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
-    text{text: "STA %v/%v | EXHAUSTED"; params: floor($pitSta), const(pit_stamina_max); font: F8; bank: 0; localcoord: 1280, 720; align: cond(teamSide = 1, 1, -1); pos: cond(teamSide = 1, 147, 1132), 113; scale: 0.70, 0.70; color: 255, 185, 95, 256; removetime: 1; layerno: 2; hidewithbars: 1}
+    text{text: "T"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitMarkerX - 1, 97; scale: 0.5, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
+    text{text: "STA %v/%v | EXHAUSTED"; params: floor($pitSta), const(pit_stamina_max); font: F8; bank: 0; localcoord: 1280, 720; align: cond(teamSide = 1, 1, -1); pos: cond(teamSide = 1, 147, 1132), 121; scale: 0.70, 0.70; color: 255, 185, 95, 256; removetime: 1; layerno: 2; hidewithbars: 1}
 } else {
-    text{text: "B"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 91; scale: 107.75, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+    text{text: "B"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 99; scale: 107.75, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
     if $pitWidth > 0 {
-        text{text: "S"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillX, 91; scale: $pitWidth / 4.0, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+        text{text: "S"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillX, 99; scale: $pitWidth / 4.0, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
     }
-    text{text: "STA %v/%v"; params: floor($pitSta), const(pit_stamina_max); font: F8; bank: 0; localcoord: 1280, 720; align: cond(teamSide = 1, 1, -1); pos: cond(teamSide = 1, 147, 1132), 113; scale: 0.70, 0.70; color: 150, 205, 255, 256; removetime: 1; layerno: 2; hidewithbars: 1}
+    text{text: "STA %v/%v"; params: floor($pitSta), const(pit_stamina_max); font: F8; bank: 0; localcoord: 1280, 720; align: cond(teamSide = 1, 1, -1); pos: cond(teamSide = 1, 147, 1132), 121; scale: 0.70, 0.70; color: 150, 205, 255, 256; removetime: 1; layerno: 2; hidewithbars: 1}
 }
 
-# PIT 03.8A.1b: independent row below native win icons and fighter names.
+# PIT 03.8A.2a: compact top row, between each portrait and WINS.
 # 18px framed nodes. The fill is mirrored by team side, not facing.
 # A complete 100-point node glows in a two-second triangular cycle.
 [Function PitDrawSuperNode(index, nodes, points, capacity)]
 if $index < $nodes {
     let pitGap = 5.0;
-    let pitWidth = (356.0 - ($nodes - 1) * $pitGap) / $nodes;
+    let pitWidth = (290.0 - ($nodes - 1) * $pitGap) / $nodes;
     let pitInner = $pitWidth - 4.0;
     let pitSegMax = max(1.0, min(100.0, $capacity - $index * 100.0));
     let pitFill = $pitInner * max(0, min(1.0, ($points - $index * 100.0) / $pitSegMax));
-    let pitLeft = cond(teamSide = 1, 578 - $pitWidth - $index * ($pitWidth + $pitGap), 701 + $index * ($pitWidth + $pitGap));
+    let pitLeft = cond(teamSide = 1, 437 - $pitWidth - $index * ($pitWidth + $pitGap), 842 + $index * ($pitWidth + $pitGap));
     let pitFillLeft = cond(teamSide = 1, $pitLeft + 2 + $pitInner - $pitFill, $pitLeft + 2);
-    text{text: "Q"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 190; scale: $pitWidth / 4.0, 4.5; removetime: 1; layerno: 2; hidewithbars: 1}
-    text{text: "U"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft + 2, 188; scale: $pitInner / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
+    text{text: "Q"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 20; scale: $pitWidth / 4.0, 4.5; removetime: 1; layerno: 2; hidewithbars: 1}
+    text{text: "U"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft + 2, 18; scale: $pitInner / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
     if $pitFill > 0 {
         if $points >= ($index + 1) * 100.0 {
             let pitGlow = 60 - abs((gameTime % 120) - 60);
             if $pitGlow < 10 {
-                text{text: "H"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 188; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
+                text{text: "H"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 18; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
             } else if $pitGlow < 20 {
-                text{text: "I"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 188; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
+                text{text: "I"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 18; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
             } else if $pitGlow < 30 {
-                text{text: "J"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 188; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
+                text{text: "J"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 18; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
             } else if $pitGlow < 40 {
-                text{text: "K"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 188; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
+                text{text: "K"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 18; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
             } else if $pitGlow < 50 {
-                text{text: "L"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 188; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
+                text{text: "L"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 18; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
             } else {
-                text{text: "M"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 188; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
+                text{text: "M"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 18; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
             }
         } else {
-            text{text: "G"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 188; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
+            text{text: "G"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillLeft, 18; scale: $pitFill / 4.0, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
         }
     }
 }
@@ -1167,7 +1167,7 @@ call PitDrawSuperNode(1, $pitNodes, $pitPoints, $pitCapacity);
 call PitDrawSuperNode(2, $pitNodes, $pitPoints, $pitCapacity);
 call PitDrawSuperNode(3, $pitNodes, $pitPoints, $pitCapacity);
 call PitDrawSuperNode(4, $pitNodes, $pitPoints, $pitCapacity);
-text{text: "SUPER"; font: F8; bank: 0; localcoord: 1280, 720; align: cond(teamSide = 1, 1, -1); pos: cond(teamSide = 1, 147, 1132), 188; scale: 0.70, 0.70; color: 255, 220, 126, 256; removetime: 1; layerno: 2; hidewithbars: 1}
+text{text: "SUPER"; font: F8; bank: 0; localcoord: 1280, 720; align: 0; pos: cond(teamSide = 1, 292, 987), 38; scale: 0.60, 0.60; color: 255, 220, 126, 256; removetime: 1; layerno: 2; hidewithbars: 1}
 
 # Palette feedback is per fighter, simulation-timed, cosmetic only.
 # Committed hit flash > steel flash > slow gray exhaustion pulse.

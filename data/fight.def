@@ -62,7 +62,7 @@ scale = 4
 [Lifebar]
 
 ;Player 1
-p1.pos    = 595,40
+p1.pos    = 595,48
 p1.bg0.spr = 10,0
 p1.bg0.offset = 0,0
 p1.bg0.xshear = 3
@@ -93,7 +93,7 @@ p1.range.x  = 15,-460
 p1.scalefill = 1
 
 ;Player 2
-p2.pos    = 684,40
+p2.pos    = 684,48
 p2.bg0.spr = 10,0
 p2.bg0.offset = 0,0
 p2.bg0.xshear = -3
