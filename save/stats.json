@@ -1,17 +1,21 @@
 {
-  "playtime": 3884.61,
+  "playtime": 4396.34,
   "modes": {
     "training": {
       "playtime": 0,
       "clear": 0
     },
     "versus": {
-      "playtime": 3884.61,
-      "clear": 10,
+      "playtime": 4244.39,
+      "clear": 11,
       "clearcount": {
         "prototype": 8,
-        "prototype_b": 2
+        "prototype_b": 3
       }
+    },
+    "freebattle": {
+      "playtime": 151.95,
+      "clear": 0
     }
   }
 }
