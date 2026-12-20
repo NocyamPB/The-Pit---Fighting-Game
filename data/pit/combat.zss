@@ -1,4 +1,4 @@
-# THE PIT - 03.7B.1 Playtest HUD, exhaustion and medium move rebalance (contract version 1)
+# THE PIT - 04.0A Anti-grapple spam (contract version 1)
 # Opt in via [Map] pit_core_version = 1 and [Files] st5 = data/pit/combat.zss.
 # Currently for human-controlled 1v1 characters sharing the Prototype state,
 # timing, animation and local-coordinate contract. NOT a complete move API.
@@ -499,6 +499,16 @@ if !$pitPaused && ($pitAction = 0 || $pitPhase = 3) && hitPauseTime = 0 && gameT
         map(pit_sta_total_regen) := map(pit_sta_total_regen) + $pitAfter - map(pit_stamina_current);
         map(pit_stamina_current) := $pitAfter;
     }
+}
+
+# PIT 04.0A: one fresh-grapple gate for the current 1v1 contract.
+# Deadline lives on the released victim; their only opponent is the
+# previous grappler. A new grip may start at the deadline, never earlier.
+# A paired finisher or C-category STRIKE does not start a new grip.
+[Function PitRegrappleReady(targetID) ret]
+let ret = 1;
+if playerIDExist($targetID) {
+    let ret = gameTime >= (playerID($targetID),map(pit_regrapple_until));
 }
 
 # PIT 03.5C: isolated Heavy-only D-C-C contract, not the future combo API.
@@ -1030,7 +1040,10 @@ if roundState = 2 && alive && !aiLevelF && !map(pit_exhausted) && map(pit_stamin
             let pitTicket = 6;
         }
     }
-    if $pitEntry > 0 {
+    # An intermediate A->C creates a FRESH grip (ticket 3), not a
+    # paired finisher. Reject it before mutating route or Stamina.
+    let pitGripReady = call PitRegrappleReady((p2,ID));
+    if $pitEntry > 0 && ($pitTicket != 3 || $pitGripReady) {
         call PitStaminaFlush(ID);
         if !map(pit_exhausted) && map(pit_stamina_current) > 0 {
             map(pit_combo_prefix) := $pitNext;
@@ -1404,10 +1417,12 @@ if map(pit_prone) {
 }
 
 # Paired restraint is not a negative status; hold schedule is untouched.
-# At release, scale the victim's negative status once. Anti-regrapple
-# protection is a separate safety window: max(base, scaled release).
-# This prevents guaranteed regrapple loops caused only by low CON and
-# never penalizes high CON by shortening the baseline protection.
+# At release, scale the victim's negative status once. Preserve the
+# original protection max(base, scaled release), then enforce a separate
+# fresh-grip cooldown until at least 10 ticks after scheduled recovery.
+# Existing longer Stunned at release extends the scheduled recovery;
+# later unrelated status applications do not rebase this deadline.
+# Ordinary and counter holds, air/throw/Prone timing are unchanged.
 [Function PitBeginRelease(targetID)]
 let pitBase = (playerID($targetID),map(pit_release_base));
 if $pitBase <= 0 {
@@ -1420,6 +1435,12 @@ mapSet{map: "pit_release_tick"; value: gameTime; redirectID: $targetID}
 mapSet{map: "pit_release_elapsed"; value: -1; redirectID: $targetID}
 mapAdd{map: "pit_release_count"; value: 1; redirectID: $targetID}
 call PitStun($targetID, $pitBase);
+# 10f is a shared prototype value, not an Agility/CON-scaled duration.
+# Compute from the committed release, not from C input or initial contact.
+let pitGrace = 10;
+let pitReleaseEnd = gameTime + max($pitBase, $pitScaled);
+let pitRecoverEnd = max($pitReleaseEnd, (playerID($targetID),map(pit_stunned_until)));
+mapSet{map: "pit_regrapple_until"; value: $pitRecoverEnd + $pitGrace; redirectID: $targetID}
 
 # PIT 03.4A: shared locomotion. Native commands, stopping behavior,
 # friction, AI branches, animations and input availability remain unchanged.
@@ -2268,11 +2289,12 @@ if !alive || roundState != 2 {
 [StateDef -1]
 # The shared matcher handles recovery cancels and post-recovery branches.
 let pitComboAccepted = call PitComboTry();
+let pitGripReady = call PitRegrappleReady((p2,ID));
 let pitCancel = 0;
 if !$pitComboAccepted && (stateNo = 1300 || stateNo = 9302) && !map(pit_combo_move) && roundState = 2 && alive && !aiLevelF && map(pit_stamina_current) > 0 && !map(pit_prone) && gameTime >= map(pit_stunned_until) && !map(pit_turn_pending) {
     let pitDRate = call PitActionRate(ID);
     let pitDPhase = call PitBasicPhase(2, time, $pitDRate, ID);
-    let pitLegalC = stateNo = 1300 || (p2,map(pit_prone));
+    let pitLegalC = $pitGripReady && (stateNo = 1300 || (p2,map(pit_prone)));
     let pitLegalP = stateNo = 1300;
     if $pitDPhase = 2 && map(pit_press_a) + map(pit_press_c) * $pitLegalC + map(pit_press_p) * $pitLegalP = 1 {
         let pitCancel = 1;
@@ -2326,7 +2348,7 @@ if !$pitComboAccepted && roundState = 2 && !aiLevelF &&
 
     # CONTROL
     # Temporary native throw
-    } else if ((command = "x" && !$pitCancel) || ($pitCancel && map(pit_press_c))) && (stateType = S || ((stateNo = 11 || stateNo = 9302) && (p2,map(pit_prone)))) {
+    } else if $pitGripReady && ((command = "x" && !$pitCancel) || ($pitCancel && map(pit_press_c))) && (stateType = S || ((stateNo = 11 || stateNo = 9302) && (p2,map(pit_prone)))) {
         call PitComboOpen(cond(stateType = S && const(pit_combo_style) = 2, 3, 0));
         # Ground pickup cannot chain into another knockdown; only a
         # standing C immediately after a completed D enters the throw route.
@@ -2391,6 +2413,7 @@ if !isHelper && map(pit_core_version) = 1 && (roundState < 2 || !map(pit_resourc
     map(pit_grant_last_factor) := 0;
     map(pit_grant_last_actual) := 0;
     map(pit_stamina_current) := const(pit_stamina_max);
+    map(pit_regrapple_until) := 0;
     map(pit_exhausted) := 0;
     map(pit_action_rate) := 0;
     map(pit_air_rate_locked) := 1;
@@ -2654,8 +2677,14 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     let pitOtherJustTurned = (p2,map(pit_turn_contact_count)) > 0 && (p2,map(pit_turn_face_tick)) = gameTime;
     let pitProneSelf = map(pit_prone);
     let pitProneOther = (p2,map(pit_prone));
-    let pitOutAllowed = (!$pitProneOther || $pitOwnState = 9301 || $pitOwnState = 9303 || ($pitOwnMove = 9 && anim = 9684)) && ($pitOwnState != 9303 || $pitProneOther);
-    let pitInAllowed = (!$pitProneSelf || $pitOtherState = 9301 || $pitOtherState = 9303 || ($pitOtherMove = 9 && (p2,anim) = 9684)) && ($pitOtherState != 9303 || $pitProneSelf);
+    # Defense in depth: neither the direct-counter nor neutral-trade
+    # resolver may bypass the fresh-grip gate. Mirror eligibility before
+    # reading both geometry directions. Shoulder Bash (move 4) is a
+    # C-category strike, not a true grapple.
+    let pitOwnGripReady = call PitRegrappleReady($pitOtherID);
+    let pitOtherGripReady = call PitRegrappleReady(ID);
+    let pitOutAllowed = (!$pitProneOther || $pitOwnState = 9301 || $pitOwnState = 9303 || ($pitOwnMove = 9 && anim = 9684)) && ($pitOwnState != 9303 || $pitProneOther) && ($pitOwnAction != 3 || $pitOwnMove = 4 || $pitOwnGripReady);
+    let pitInAllowed = (!$pitProneSelf || $pitOtherState = 9301 || $pitOtherState = 9303 || ($pitOtherMove = 9 && (p2,anim) = 9684)) && ($pitOtherState != 9303 || $pitProneSelf) && ($pitOtherAction != 3 || $pitOtherMove = 4 || $pitOtherGripReady);
     let pitOut = $pitOutAllowed && !($pitOwnJustTurned) && clsnOverlap(clsn1, $pitOtherID, clsn2);
     let pitIn = $pitInAllowed && !($pitOtherJustTurned) && clsnOverlap(clsn2, $pitOtherID, clsn1);
     let pitRed = $pitOutAllowed && $pitInAllowed && !($pitOwnJustTurned) && !($pitOtherJustTurned) && clsnOverlap(clsn1, $pitOtherID, clsn1);
@@ -2708,7 +2737,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
         let pitOtherProne = (p2,map(pit_prone));
         let pitOwnArmor = map(pit_armor_current);
         let pitOtherArmor = (p2,map(pit_armor_current));
-        if map(pit_probe_candidate) && map(pit_probe_relation) = 1 && ($pitOwnPhase = 2 || $pitOwnIntercept) && !map(pit_basic_spent) && ($pitOtherTime = 0 || !(p2,map(pit_basic_spent))) {
+        if map(pit_probe_candidate) && map(pit_probe_relation) = 1 && ($pitOwnPhase = 2 || $pitOwnIntercept) && !map(pit_basic_spent) && ($pitOtherTime = 0 || !(p2,map(pit_basic_spent))) && ($pitOwnAction != 3 || $pitOwnMove = 4 || $pitOwnGripReady) {
             if $pitOwnIntercept || ($pitOwnPhase = 2 && ($pitOut || ($pitOtherPhase = 2 && $pitRed) || ($pitOwnAction = 2 && $pitOtherPhase = 2 && $pitIn))) {
                 # Winner supplies Strength; loser supplies Armor and Resistance.
                 let pitCounterRaw = call PitMoveRawDamage(ID, $pitOwnAction, $pitOwnStrength);
@@ -2955,7 +2984,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
             # protection prohibit another grapple; not Stunned in general.
             let pitGroundTarget = ((p2,stateType = S) || (p2,stateType = C)) && (p2,pos y) >= 0;
             let pitReleaseProtected = (p2,map(pit_release_count)) > 0 && gameTime < (p2,map(pit_release_tick)) + (p2,map(pit_release_frames));
-            let pitCanGrip = ($pitGroundTarget || ($pitOtherProne && $pitOwnState = 9303)) && $pitOtherState != 9102 && $pitOtherState != 9103 && !$pitReleaseProtected;
+            let pitCanGrip = ($pitGroundTarget || ($pitOtherProne && $pitOwnState = 9303)) && $pitOtherState != 9102 && $pitOtherState != 9103 && !$pitReleaseProtected && $pitOwnGripReady;
             if !$pitWaitWinner && !($pitOtherComplex && $pitOtherPhase = 2 && $pitIn && !(p2,map(pit_basic_spent))) && ($pitOwnAction != 3 || $pitOwnMove = 4 || $pitCanGrip) && ((p2,stateType != L) || ($pitOtherProne && $pitOutAllowed)) && $pitOtherState != 9102 && $pitOtherState != 9103 && $pitOtherState != 9111 && $pitOtherState != 9112 && $pitOtherState != 9114 && $pitOtherState != 9720 && map(pit_combo_grip) = 0 {
                 let pitBasicRaw = call PitMoveRawDamage(ID, $pitOwnAction, $pitOwnStrength);
                 let pitBasicArmor = call PitPlanArmorDamage($pitBasicRaw, $pitOtherArmor, $pitOtherProne);
@@ -3001,6 +3030,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
     # Reset the probe between rounds (not on an ordinary state change).
     map(pit_grapple_hold_frames) := 0;
     map(pit_release_frames) := 0;
+    map(pit_regrapple_until) := 0;
     map(pit_release_base) := 0;
     map(pit_release_scaled) := 0;
     map(pit_knockback_dir) := 0;
@@ -3081,6 +3111,7 @@ displayToClipboard{text: "EXH %v (%v/%v) | STA %v/%v | PAID %v/%v SET %v | SPENT
 appendToClipboard{text: "\nRECOVER %v | EFF SPD %v AGI %v | ACTION RATE %v"; params: $pitUnlockDbg, $pitEffSpeedDbg, $pitEffAgilityDbg, map(pit_action_rate)}
 appendToClipboard{text: "\nJUMPS %v COST %v | FALL %v/%v | AIR A %v"; params: map(pit_jump_count), map(pit_jump_spent), map(pit_fall_source), map(pit_fall_stun), map(pit_air_attack_used)}
 appendToClipboard{text: "\nROUTE DCTR %v DBLK %v CCTR %v PCTR %v GRIP %v"; params: map(pit_combo_d_counter), map(pit_combo_d_block), map(pit_combo_c_counter), map(pit_combo_p_counter), map(pit_combo_grip)}
+appendToClipboard{text: "\nGRIP CD %v | PROTECTED %v"; params: max(0, (p2,map(pit_regrapple_until)) - gameTime), max(0, map(pit_regrapple_until) - gameTime)}
 appendToClipboard{text: "\nCOMBO PREFIX %v | WINDOW %v | MOVE %v | LAST %v | COUNT %v"; params: map(pit_combo_prefix), max(0, map(pit_combo_until) - gameTime), map(pit_combo_move), map(pit_combo_last), map(pit_combo_count)}
 appendToClipboard{text: "\nPIT %v/%v t=%v | OPP %v/%v t=%v | W=%v G=%v C=%v N=%v | NEU %v/%v/%v | H %v/%v | STN=%v R=%v/%v/%v"; params: map(pit_action), map(pit_phase), time, map(pit_probe_other_action), map(pit_probe_other_phase), map(pit_probe_other_time), map(pit_probe_relation), map(pit_probe_geometry), map(pit_probe_candidate), map(pit_probe_count), map(pit_neutral_count), map(pit_neutral_last_pair), map(pit_neutral_last_damage), map(pit_basic_hits), map(pit_basic_last_damage), $pitLockLeft, map(pit_release_count), map(pit_release_frames), map(pit_release_elapsed)}
 appendToClipboard{text: " | LAST %v/%v vs %v/%v W=%v G=%v | CTR %v/%v %v>%v | CL %v/%v/%v D=%v CP=%v"; params: map(pit_probe_last_own), map(pit_probe_last_phase), map(pit_probe_last_other), map(pit_probe_last_other_phase), map(pit_probe_last_relation), map(pit_probe_last_geometry), map(pit_counter_wins), map(pit_counter_losses), map(pit_counter_last_winner), map(pit_counter_last_loser), map(pit_clash_count), map(pit_clash_last_action), map(pit_clash_last_delta), map(pit_clash_last_candidate_delta), map(pit_counter_last_phase)}

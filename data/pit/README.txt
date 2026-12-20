@@ -1,3 +1,105 @@
+THE PIT - DEVELOPMENT 04.0A MAIN - ANTI-GRAPPLE SPAM
+Prerequisite: 03.8A.2b MAIN with all preceding 03.8 MAIN patches.
+Close Ikemen GO, back up data/pit/combat.zss and README.txt.
+Merge data/ into the game root and replace these two files only.
+No new character files, sprite/animation edits, TEST fixture, or Chain
+damage. Use identical MAIN source on both online peers.
+
+CONFIRMED DESIGN: a successful ordinary/counter hold releases as before.
+The victim's scheduled release protection and Stunned deadline determine
+the fresh-grip admission lock. The grappler cannot start a new basic
+standing or crouching grip (including A->C intermediate and D->C->C
+fresh C) until max(release tick + max(base, scaled release),
+victim's Stunned deadline at release) + 10 ticks.
+10 ticks is a provisional playtest value, fixed and not AGI/CON scaled.
+No resource cost or Combo-route mutation occurs due to rejected entry.
+The guard is mirrored in collision/commit paths for fresh grabs.
+Ordinary whiffs, other actions, Shoulder Bash, paired finishers
+(Head Throw, Uppercut, Sweep) and original release timing are unchanged.
+Successful paired finishers keep their existing knockdown/pickup rules;
+only ordinary/aborted-pair releases set this new deadline.
+Standing C remains ineligible against Prone, and crouched C remains
+eligible for ground pickup after any applicable release cooldown.
+Because this is human-controlled 1v1, the deadline is stored on the
+released victim; their only opponent sees it as outgoing grip cooldown.
+An unrelated later stun does not extend the deadline. Round reset clears it.
+
+CTRL+D: GRIP CD = frames until this fighter can initiate another grip on
+opponent; PROTECTED = frames until opponent can initiate grip on this
+fighter. Both zero at start. These fields are diagnostic, not HUD changes.
+Expected release timing (unmodified stun duration + new gate):
+Victim                  Ordinary release     Counter release
+All-Rounder (CON5)      stun12 / CD22        stun24 / CD34
+Heavy (CON8)            stun 9 / CD22        stun17 / CD34
+CD is measured from the release tick, not contact. Longer existing
+Stunned at release is respected. One-tick display/order boundaries
+should be confirmed in engine; admission requires gameTime >= deadline.
+
+PASS/FAIL VALIDATION (local runtime required)
+[ ] 1 Both characters load, match starts cleanly; GRIP CD and PROTECTED=0.
+[ ] 2 A ordinary C vs A: same damage, 37f hold, 12f release stun as before.
+[ ] 3 Repeat C immediately after release, no second new grip begins
+      during positive CD, no C animation or deducted C Stamina on rejection.
+[ ] 4 Victim can move/attack/use Power after recover and before next C
+      admission. Confirm attempting Power in response can counter or hit
+      incoming C in range with valid timing (not automatic invulnerability).
+[ ] 5 Repeat as Heavy victim (9f scaled release; minimum 13f response).
+[ ] 6 Reverse roles/slots; repeat Heavy->All-Rounder, A->Heavy, Heavy mirror.
+[ ] 7 Successful Control counter vs Defense retains 32f hold and scaled
+      24f-base release; CD34 for CON5 and CON8.
+[ ] 8 Neutral A/C trade still deals both committed damage legs and grants
+      exactly one grip, then same cooldown on ordinary release.
+[ ] 9 Once CD reaches 0, fresh legal standing C can initiate normally.
+[ ] 10 An ordinary whiff does not set the CD; normal 75% Stamina charge
+       and existing recovery remain.
+[ ] 11 During CD, freely test A, D and P (no added restriction);
+       correct costs and hit/defense/counter outcomes.
+[ ] 12 A -> C fresh intermediate: cannot create a grip during CD;
+       works after CD on a fresh valid press within the input window.
+[ ] 13 Heavy D -> C fresh opener blocked during CD (including active
+       Defense cancel); after CD, valid D-C-C route still works.
+[ ] 14 All-Rounder D+C Shoulder Bash remains a strike; may execute
+       during CD if otherwise legal and costs/damage/effects unchanged.
+[ ] 15 Heavy Head Throw D-C-C: fresh finisher after >=20f in valid hold
+       not blocked; damage once on landing, stun and Prone unchanged.
+[ ] 16 All-Rounder A-C-P Uppercut and Heavy C-P Sweep remain legal
+       paired follow-ups; no duplicate damage or blocked release.
+[ ] 17 Standing C still cannot pick up Prone; crouched C can pick up
+       a Prone target after any applicable CD; legal low contacts retained.
+[ ] 18 Test at both corners and with both fighters Exhausted in separate
+       tests; no stuck state, no changes to current Exhaustion rules.
+[ ] 19 KO during/after grip; next round fields reset, Super carries
+       and all initial pools/Armor behavior preserved; HUD same 03.8A.2b.
+[ ] 20 Both peers identical stable-v1.0.0 MAIN; online rematch, reverse
+       P1/P2 and ordinary/counter release, verify no desync or regression.
+
+Static checks: baseline combat.zss verified SHA-256
+09c32dad7553ce916a0c3a6f2909d56d6a45a2a10f8c6121a04d5c5baaa582dd.
+Checked source guards and unchanged damage, Super, Stamina, HUD, paired
+state, crouch and status functions; modeled 60,600 release/gate cases
+across CON1-10, 12/24f, preexisting stun, two slots and timing boundaries.
+This is NOT engine execution, rollback validation, or user acceptance.
+
+DEVELOPMENT 04 DESIGN RECORD (not implemented in this patch)
+- 90f Chain Window; qualifying successful interactions refresh it.
+- Standalone hits, standalone successful blocks/counters and Combo
+  openers refresh only. Only a successful recognized continuation of
+  a Combo increments the count AND uses the incremented count for
+  additive Brutality on that very action.
+- Hit means valid contact, not necessarily HP damage; a successful
+  defensive action must block/counter. Whiff does not count/refresh.
+  Prior whiff is not a bar to credit on a successful valid continuation.
+- Defense vs Power: both retain Chains, refresh if contact earned,
+  eligible continuations independently count, despite associated stun.
+- Stunned, Dazed (future), Exhaustion, Prone interrupt; knockback alone
+  does not. Preserve earlier approved exception for Defense vs Power.
+  Grappled victim policy to reconcile during 04.1 design/implementation.
+- Multi-hit: one component per action; no artificial count cap to start.
+- Chain stays separate from Combo timing; not yet wired. Crouch Stunned
+  deferred to next independent patch; no status behavior altered here.
+
+--- Historical 03.8A.2b log follows ---
+
 THE PIT - 03.8A.2b MAIN - FINAL SUPER HUD SPACING
 Prerequisite: 03.8A.2a MAIN, NOT TEST. Close engine and back up.
 Merge data/ into the game root; replace the three named files.
