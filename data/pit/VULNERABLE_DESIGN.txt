@@ -1,0 +1,53 @@
+THE PIT - 04.4A VULNERABLE
+Design reference for the upcoming implementation. The 04.2A runtime
+still suppresses Resistance while Prone and has no Vulnerable state.
+
+SOURCES
+Running applies Vulnerable continuously. Stopping for any reason,
+including Exhaustion, leaves 30 frames of exposure. Moves may specify
+other durations. Palm Attack at 120 frames is a design example.
+
+WHILE VULNERABLE
+Halve effective Defense and Constitution. Ignore Resistance. Apply
+damage directly to Health and leave Armor intact. Prone alone retains
+Resistance on Health overflow and keeps its existing Armor rules.
+Vulnerable takes precedence when both conditions apply.
+
+A damaging direct hit with no inherent Stun causes 30 base frames of
+Stunned. Add 30 base frames to an incoming Stun, even on a non-damaging
+interaction. Apply the bonus only once per Stun. Use the recipient's
+effective Constitution when resolving the duration.
+
+EXPIRATION
+Until triggered, use the source duration. On the first direct damage
+or qualifying negative effect, resolve all effects from that interaction
+together. Replace the source deadline with the latest end frame among
+the qualifying effects actually applied, including automatic Stunned.
+Compare resolved durations after modifiers. Ignore resisted effects.
+Keep all penalties until that deadline. Later hits and effects still
+benefit from Vulnerable but cannot move its deadline, even if they
+refresh the original Stun. Let those effects finish independently.
+
+BURNING AND BLEEDING
+These are the only exceptions. Neither application nor periodic damage
+triggers Stunned or starts, determines or extends the expiration timer.
+Each tick bypasses Armor and Resistance while Vulnerable is active.
+After expiration, use normal damage rules for subsequent ticks.
+A direct strike that inflicts either effect still qualifies on its own.
+
+ACCEPTANCE EXAMPLES (resolved durations at 60 FPS)
+1. Burning alone starts during 30f exposure and lasts 300f. Exposure
+   ends as scheduled. A tick during exposure damages only Health.
+2. At frame 20, one interaction causes 60f Stunned, 90f knockback
+   and 300f Bleeding. Vulnerable ends at frame 110. A Stun at frame
+   80 ending at 150 receives the bonus but leaves frame 110 fixed.
+3. A 120f exposure triggered at frame 10 by a single 40f Stun ends
+   at frame 50, even if the original source would last longer.
+4. Prone with no Armor and 25% Resistance takes 75 Health damage from
+   100 raw damage. With Vulnerable active the same hit costs 100.
+
+IMPLEMENTATION PROPOSAL
+Use Exhaustion's rounding convention for halved ratings (round up,
+minimum 1). Under ATTR-01, CON 5 becomes 3, rate 0.75. Applying the
+Stun bonus before scaling gives 40f for a plain hit and 80f for a
+30f base Stun. These examples assume no other severity modifiers.
