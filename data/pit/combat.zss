@@ -38,8 +38,16 @@ if $ret <= 0 {
     let ret = call PitCurrentAgilityRate($targetID);
 }
 
+# 05.1a: IKEMEN 1.0 reported an integer /0 in the recovery timing path.
+# 40 units per rate preserves both 1/8 ground and 1/20 air steps exactly.
+# A fractional divisor must never reach integer division. Round half up
+# before truncation, including when the VM chooses integer arithmetic.
 [Function PitScaledFrames(baseFrames, rate, minimum) ret]
-let ret = max($minimum, floor($baseFrames / max(0.25, $rate) + 0.5));
+let pitUnits = 10;
+if $rate >= 0.25 {
+    let pitUnits = max(10, floor(40.0 * $rate + 0.5));
+}
+let ret = max($minimum, floor((80.0 * $baseFrames + $pitUnits) / (2 * $pitUnits)));
 
 # PIT 03.4D: independent facing correction. The 0.25s / ground Speed
 # duration uses simulation ticks and is NOT Agility/airborne Speed or

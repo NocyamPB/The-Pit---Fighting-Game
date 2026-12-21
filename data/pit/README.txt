@@ -1,3 +1,16 @@
+THE PIT - 05.1a - RECOVERY TIMING GUARD
+After 8ca9fd0, IKEMEN GO 1.0 reported integer division by zero on
+21 Dec 2026 at 01:43:14. The call stack matches PitBasicRecoveryEnd
+through PitBasicTotal and PitBasicBoundary to PitScaledFrames.
+The original crash was intermittent and did not reproduce in isolation.
+Timing now uses 40 units per rate, minimum 10, so the divisor stays
+at least 20. Preserve half-up rounding and both ground and air steps.
+Both players should use matching combat.zss. No balance change intended.
+Local tests matched 8 original recovery timings in 9100/9104, including
+Exhaustion. Zero and negative inputs used the 0.25 floor. A separate
+simulated Power/Defense and Attack/Power match finished normally.
+Pending designer playtest and online retest. Keep the 05.1 rules.
+
 THE PIT - 05.1 - MIGHT, DEFENSE AND HEAVY STRENGTH
 Update data/pit/combat.zss and chars/prototype_b/kfm.const together
 on both peers. Older build notes below describe historical tuning.
