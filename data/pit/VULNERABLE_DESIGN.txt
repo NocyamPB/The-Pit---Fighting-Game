@@ -1,11 +1,12 @@
 THE PIT - 04.4A VULNERABLE
-Design reference for the upcoming implementation. The 04.2A runtime
-still suppresses Resistance while Prone and has no Vulnerable state.
+04.4A runtime. Effective Defense is exposed for the future status rolls.
+The orange broken shield appears below the Stamina icon slot.
 
 SOURCES
-Running applies Vulnerable continuously. Stopping for any reason,
+Planned for 04.4B: running applies Vulnerable continuously. Stopping for any reason,
 including Exhaustion, leaves 30 frames of exposure. Moves may specify
-other durations. Palm Attack at 120 frames is a design example.
+other durations. Palm Attack (D-A-P) applies 120 frames after its reaction, on landing
+for knockdown. Reapplication cannot move a locked deadline.
 
 WHILE VULNERABLE
 Halve effective Defense and Constitution. Ignore Resistance. Apply
@@ -46,8 +47,18 @@ ACCEPTANCE EXAMPLES (resolved durations at 60 FPS)
 4. Prone with no Armor and 25% Resistance takes 75 Health damage from
    100 raw damage. With Vulnerable active the same hit costs 100.
 
-IMPLEMENTATION PROPOSAL
+IMPLEMENTATION
 Use Exhaustion's rounding convention for halved ratings (round up,
 minimum 1). Under ATTR-01, CON 5 becomes 3, rate 0.75. Applying the
 Stun bonus before scaling gives 40f for a plain hit and 80f for a
 30f base Stun. These examples assume no other severity modifiers.
+
+ENGINE NOTES
+PitApplyVulnerable(targetID, frames) grants exposure. Same-tick effects
+on one recipient share a deadline in the current 1v1 contact resolver.
+PitVulnerableEffect accepts resolved frame durations. Enemy drain that
+induces Exhaustion on first contact also waits for its recovery.
+Use PitDirectDamage for contact and set inherentStun when the reaction
+supplies its own Stun. Future periodic damage must use PitApplyDamage
+with target-aware mitigation, without reporting a negative deadline.
+CTRL+D diagnostics show VUL, remaining frames, lock tick and EXH hold.

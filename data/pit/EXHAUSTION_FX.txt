@@ -1,15 +1,17 @@
-THE PIT 04.3B - Exhaustion feedback
+THE PIT 04.4A - Exhaustion feedback
 Both players need matching combat.zss, armor_bar.sff and both prototype
 sound banks. No new controls or changes to Stamina, damage or Chain.
 
 Entry: blue flash and breath, 42-frame breaking bolt, sweat burst.
-Active: broken bolt by STA, pulse above bar, periodic sweat, idle
+Active: broken bolt by STA, orange fill pulses blue, periodic sweat, idle
 breathing scale and synthesized breath. Hit and steel flashes win.
-Recovery: clear active cues, highlight STA for 18 frames and play chime.
-F10 glyphs C D F R W Z a b. Fighter SND group 9743, channel 7.
+Recovery: clear active cues, restore solid blue and play chime.
+Orange fill spends 25% of each cycle blue. Pulse rate increases from
+1 to 2.8 Hz with squared progress toward the personal unlock threshold.
+F10 glyphs C D F R W Z, a for Vulnerable. Fighter SND group 9743, channel 7.
 Rebuild from game root with Node 22.15 or newer:
 node data/pit/tools/build_exhaustion.cjs
-Optional --preview writes bolt.png. Rebuild after any 04.1C atlas rebuild.
+Optional --preview writes bolt.png and shield.png. Rebuild after any 04.1C atlas rebuild.
 
 04.3A focused engine test in an isolated copy, both prototype fighters:
 Opener + continuation -> N1, 90 ticks, +400 hundredths at STR20 BRU200.

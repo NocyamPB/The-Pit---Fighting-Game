@@ -31,10 +31,24 @@ function bolt(split,flash,opacity){
     return c?(c&0xffffff00)|opacity:0
   }
 }
+// 04.4A: fractured heater shield, occupying the retired blue strip slot.
+function shield(x,y){
+  function inside(x,y){
+    const radius=Math.abs(x-15.5)
+    const split=y<11?19-Math.floor(y/2):y<16?14+Math.floor((y-11)/2):17-Math.floor((y-16)/2)
+    return y>=2 && y<=28 && radius<=12 && y>=2+Math.floor(radius/3)
+      && radius<=Math.min(12,Math.floor((30-y)*.96)) && Math.abs(x-split)>1
+  }
+  let rim=[[-1,0],[1,0],[0,-1],[0,1]]
+  if(!inside(x,y))return rim.some(([i,j])=>inside(x+i,y+j))?0x391822ff:0
+  if(rim.some(([i,j])=>!inside(x+i,y+j)))return 0xffefbcff
+  if(rim.some(([i,j])=>!inside(x+i*3,y+j*3)))return 0xffad36ff
+  return y+x<28?0xff7925ff:0xbb3a14ff
+}
 const sprites={C:bolt(0,false,255),D:bolt(0,true,255),F:bolt(2,false,255),R:bolt(4,false,255),W:bolt(5,false,112),
  Z:(x,y)=>{let dx=x-5,dy=y-7,r=dx*dx+dy*dy
  return r<14||y<7&&Math.abs(dx)<=y/3?dx<0&&dy<=0?0xf2ffffff:0x77cef6ff:r<24?0x204065ff:0},
- a:()=>0x76bdeaff,b:()=>0xbdfbffff}
+ a:shield,b:()=>0xbdfbffff}
 // Keep original atlas offsets relative to the local data block.
 let path='data/pit/armor_bar.sff',s=fs.readFileSync(path),n=s.readUInt32LE(40),base=s.readUInt32LE(52)
 assert.equal(base,512+28*n);assert([30,38].includes(n))
@@ -44,7 +58,7 @@ let used=new Set(Array.from({length:30},(_,i)=>s.readUInt16LE(514+28*i)))
 for(let [letter,pixel] of Object.entries(sprites)){
   let code=letter.charCodeAt(0);assert(!used.has(code))
   if(n>30)assert.equal(s.readUInt16LE(514+28*(29+nodes.length)),code)
-  let d=letter==='Z'?12:letter===letter.toLowerCase()?4:32
+  let d=letter==='Z'?12:letter==='b'?4:32
   let im=png(d,d,pixel),len=Buffer.alloc(4);len.writeUInt32LE(d*d*4)
   let node=Buffer.alloc(28)
   for(let [i,v] of [[2,code],[4,d],[6,d],[10,d-4]])node.writeUInt16LE(v,i)
@@ -102,3 +116,4 @@ for(let name of ['prototype','prototype_b']){
  }
  fs.writeFileSync(file,Buffer.concat(chunks))
 }
+if(process.argv.includes('--preview'))fs.writeFileSync('shield.png',png(160,160,(x,y)=>shield(Math.floor(x/5),Math.floor(y/5))||0x263348ff))

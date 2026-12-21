@@ -197,10 +197,48 @@ if $sourceID != $targetID && playerIDExist($sourceID) && playerIDExist($targetID
 # Snapshot actual away-from-source world direction at each Power commit.
 # The contact helper aligns the target BEFORE entry to state 9105/9131;
 # preserve the vector even if another hit or later crossing changes facing.
+# 04.4A. Compare absolute deadlines at the point of use on either root.
+[Function PitVulnerable(targetID) ret]
+let ret = gameTime < (playerID($targetID),map(pit_vul_until)) || (playerID($targetID),map(pit_vul_exhaust));
+
+[Function PitApplyVulnerable(targetID, frames)]
+let pitActive = call PitVulnerable($targetID);
+if $frames > 0 && (playerID($targetID),alive) && roundState = 2 && (!$pitActive || (playerID($targetID),map(pit_vul_lock)) < 0) {
+    mapSet{map: "pit_vul_lock"; value: -1; redirectID: $targetID}
+    mapSet{map: "pit_vul_until"; value: max(gameTime + $frames, (playerID($targetID),map(pit_vul_until))); redirectID: $targetID}
+}
+
+# One resolved contact per recipient per simulation tick in the 1v1 resolver.
+# Replace the source window once. Only sibling effects share the maximum.
+# Burning and Bleeding use the damage planner but never report a deadline.
+[Function PitVulnerableEffect(targetID, duration)]
+let pitActive = call PitVulnerable($targetID);
+let pitLock = (playerID($targetID),map(pit_vul_lock));
+if $pitActive && $duration > 0 && ($pitLock < 0 || $pitLock = gameTime) {
+    let pitEnd = gameTime + $duration;
+    if $pitLock = gameTime {
+        let pitEnd = max($pitEnd, (playerID($targetID),map(pit_vul_until)));
+    }
+    mapSet{map: "pit_vul_until"; value: $pitEnd; redirectID: $targetID}
+    mapSet{map: "pit_vul_lock"; value: gameTime; redirectID: $targetID}
+}
+
+[Function PitEffectiveDefense(targetID) ret]
+let pitRating = (playerID($targetID),const(pit_defense));
+let pitActive = call PitVulnerable($targetID);
+let ret = cond($pitActive, max(1, ceil($pitRating / 2.0)), $pitRating);
+
+[Function PitEffectiveConstitution(targetID) ret]
+let pitRating = (playerID($targetID),const(pit_constitution));
+let pitActive = call PitVulnerable($targetID);
+let ret = cond($pitActive, max(1, ceil($pitRating / 2.0)), $pitRating);
+
+
 [Function PitPlanKnockback(sourceID, targetID)]
 let pitSide = call PitContactSide($sourceID, $targetID);
 mapSet{map: "pit_knockback_dir"; value: -$pitSide; redirectID: $targetID}
 mapSet{map: "pit_knockback_speed"; value: 3; redirectID: $targetID}
+call PitVulnerableEffect($targetID, 12);
 
 # PIT 03.4C: approved asymmetric airborne rate; ground Speed remains 12.5%.
 # Speed <5: -5% of base rate per point. Speed >=5: +12.5% per point.
@@ -500,6 +538,7 @@ if (playerID($targetID),map(pit_stamina_current)) <= 0 && !(playerID($targetID),
     let pitUnlock = call PitExhaustionThreshold($targetID);
     if (playerID($targetID),map(pit_stamina_current)) >= $pitUnlock {
         mapSet{map: "pit_exhausted"; value: 0; redirectID: $targetID}
+        mapSet{map: "pit_vul_exhaust"; value: 0; redirectID: $targetID}
         mapAdd{map: "pit_exhaust_recoveries"; value: 1; redirectID: $targetID}
     }
 }
@@ -512,7 +551,15 @@ if $amount > 0 && playerIDExist($targetID) {
     let pitAfter = call PitStaminaRound($pitBefore - $amount);
     mapSet{map: "pit_stamina_current"; value: $pitAfter; redirectID: $targetID}
     mapAdd{map: "pit_sta_total_drained"; value: $pitBefore - $pitAfter; redirectID: $targetID}
+    let pitWasExhausted = (playerID($targetID),map(pit_exhausted));
     call PitExhaustionUpdate($targetID);
+    # Only an incoming drain can consume exposure. Running out on your own cannot.
+    if !$pitWasExhausted && (playerID($targetID),map(pit_exhausted)) {
+        call PitVulnerableEffect($targetID, 1);
+        if (playerID($targetID),map(pit_vul_lock)) = gameTime {
+            mapSet{map: "pit_vul_exhaust"; value: 1; redirectID: $targetID}
+        }
+    }
 }
 
 [Function PitPayJump()]
@@ -900,17 +947,20 @@ if $pitRate = 1 && !map(pit_combo_move) {
 # Mitigation remains in the existing shared Armor/Health planners.
 # Standard eligible basic damage: Armor absorbs the exact available raw damage,
 # unaffected by Resistance. A half point can be absorbed without rounding.
-# A future explicitly Armor-bypassing source may instead plan zero Armor loss.
-[Function PitPlanArmorDamage(rawHundredths, armor, prone) ret]
+# Vulnerable leaves Armor intact. Prone on its own preserves Resistance.
+[Function PitPlanArmorDamage(targetID, rawHundredths, armor, prone) ret]
+let pitBypass = call PitVulnerable($targetID);
 let pitArmorRate = cond($prone, 1.25, 1.0);
 let ret = min(max(0, $rawHundredths) * $pitArmorRate, max(0, $armor) * 100);
+if $pitBypass { let ret = 0; }
 
 # Resistance affects only the raw remainder. No minimum through full Armor.
 # Same 03.2 effective clamp, rounding and minimum for positive overflow.
-[Function PitPlanHealthDamage(rawHundredths, armorHundredths, resistancePct, prone) ret]
+[Function PitPlanHealthDamage(targetID, rawHundredths, armorHundredths, resistancePct, prone) ret]
+let pitBypass = call PitVulnerable($targetID);
 let pitArmorRate = cond($prone, 1.25, 1.0);
 let pitOverflow = cond($armorHundredths >= $rawHundredths * $pitArmorRate, 0, max(0, $rawHundredths - $armorHundredths / $pitArmorRate));
-let pitEffectiveResistance = cond($prone, 0, max(0, min(75, $resistancePct)));
+let pitEffectiveResistance = cond($pitBypass, 0, max(0, min(75, $resistancePct)));
 let ret = 0;
 if $pitOverflow > 0 {
     let pitDamageNumerator = $pitOverflow * (100 - $pitEffectiveResistance);
@@ -1340,22 +1390,37 @@ let pitLeft = cond(teamSide = 1, 147, 701);
 let pitFillX = cond(teamSide = 1, 578 - $pitWidth, 701);
 let pitUnlock = call PitExhaustionThreshold(ID);
 let pitMarkerX = cond(teamSide = 1, 578 - 431.0 * $pitUnlock / $pitMax, 701 + 431.0 * $pitUnlock / $pitMax);
+if alive && roundState = 2 && (gameTime < map(pit_vul_until) || map(pit_vul_exhaust)) {
+    text{text: "a"; font: F10; localcoord: 1280, 720; align: 1; pos: cond(teamSide = 1, 113, 1136), 142; scale: 1, 1; removetime: 1; layerno: 2; hidewithbars: 1}
+}
 if map(pit_exhausted) {
     # Dark red trough communicates Exhaustion even at zero/negative fill.
     text{text: "X"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 99; scale: 107.75, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+    # Integrate frequency, never modulus a changing period. Blue lasts
+    # one quarter-cycle, from 1 Hz near empty to 2.8 Hz at unlock.
+    if map(pit_sta_flash_tick) != gameTime {
+        map(pit_sta_flash_tick) := gameTime;
+        let pitProgress = min(1.0, max(0, $pitSta) / max(1.0, $pitUnlock));
+        let pitPhase = map(pit_sta_flash) + (1.0 + 1.8 * $pitProgress * $pitProgress) / 60.0;
+        map(pit_sta_flash) := $pitPhase - floor($pitPhase);
+    }
     if $pitWidth > 0 {
-        text{text: "E"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillX, 99; scale: $pitWidth / 4.0, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+        if map(pit_sta_flash) >= 0.75 {
+            text{text: "S"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillX, 99; scale: $pitWidth / 4.0, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+        } else {
+            text{text: "E"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillX, 99; scale: $pitWidth / 4.0, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
+        }
     }
     text{text: "T"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitMarkerX - 1, 97; scale: 0.5, 3.5; removetime: 1; layerno: 2; hidewithbars: 1}
     text{text: "F"; font: F10; localcoord: 1280, 720; align: 1; pos: cond(teamSide = 1, 113, 1136), 110; scale: 1, 1; removetime: 1; layerno: 2; hidewithbars: 1}
-    if (gameTime - map(pit_fx_change)) % 60 < 22 {
-        text{text: "a"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 90; scale: 107.75, 0.75; removetime: 1; layerno: 2; hidewithbars: 1}
-    }
+
+
+
     text{text: "STA %v/%v"; params: floor($pitSta), const(pit_stamina_max); font: F8; bank: 0; localcoord: 1280, 720; align: cond(teamSide = 1, 1, -1); pos: cond(teamSide = 1, 147, 1132), 121; scale: 0.70, 0.70; color: 255, 185, 95, 256; removetime: 1; layerno: 2; hidewithbars: 1}
 } else {
-    if map(pit_exhaust_recoveries) > 0 && gameTime - map(pit_fx_change) < 18 {
-        text{text: "b"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 90; scale: 107.75, 0.75; removetime: 1; layerno: 2; hidewithbars: 1}
-    }
+
+
+
     text{text: "B"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitLeft, 99; scale: 107.75, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
     if $pitWidth > 0 {
         text{text: "S"; font: F10; localcoord: 1280, 720; align: 1; pos: $pitFillX, 99; scale: $pitWidth / 4.0, 2.5; removetime: 1; layerno: 2; hidewithbars: 1}
@@ -1458,6 +1523,7 @@ if $pitChain > 0 && $pitTime > 0 {
 if map(pit_exhausted) != map(pit_fx_exhausted) {
     map(pit_fx_exhausted) := map(pit_exhausted);
     map(pit_fx_change) := gameTime;
+    map(pit_sta_flash) := 0;
     if map(pit_exhausted) {
         playSnd{value: S 9743, 0; channel: 7}
         map(pit_fx_breath) := gameTime + 90;
@@ -1559,7 +1625,7 @@ let ret = cond((playerID($targetID),stateType = C), cond($knockback, 9131, 9130)
 # Persistent ordinary Stunned deadline. All callers supply BASE frames
 # exactly once (30/48 or grapple 12/24). Constitution of recipient, not
 # source, is read on application. MAX preserves the greater deadline.
-[Function PitStunWithChainRule(targetID, baseFrames, preserveChain)]
+[Function PitStunWithChainRule(targetID, baseFrames, preserveChain, automatic)]
 if $baseFrames > 0 {
     if !$preserveChain {
         call PitChainBreak($targetID, 2);
@@ -1567,8 +1633,11 @@ if $baseFrames > 0 {
     mapSet{map: "pit_combo_prefix"; value: 0; redirectID: $targetID}
     mapSet{map: "pit_combo_until"; value: 0; redirectID: $targetID}
     mapSet{map: "pit_combo_block_wait"; value: 0; redirectID: $targetID}
-    let pitConstitution = (playerID($targetID),const(pit_constitution));
-    let pitScaled = call PitStatusFrames($baseFrames, $pitConstitution);
+    let pitConstitution = call PitEffectiveConstitution($targetID);
+    let pitActive = call PitVulnerable($targetID);
+    let pitBase = $baseFrames + cond($pitActive && !$automatic, 30, 0);
+    let pitScaled = call PitStatusFrames($pitBase, $pitConstitution);
+    call PitVulnerableEffect($targetID, $pitScaled);
     let pitExisting = (playerID($targetID),map(pit_stunned_until));
     let pitProposed = gameTime + $pitScaled;
     let pitDeadline = max($pitExisting, $pitProposed);
@@ -1577,7 +1646,7 @@ if $baseFrames > 0 {
     } else {
         mapSet{map: "pit_stunned_until"; value: $pitDeadline; redirectID: $targetID}
     }
-    mapSet{map: "pit_stunned_last_base"; value: $baseFrames; redirectID: $targetID}
+    mapSet{map: "pit_stunned_last_base"; value: $pitBase; redirectID: $targetID}
     mapSet{map: "pit_stunned_last_scaled"; value: $pitScaled; redirectID: $targetID}
     mapSet{map: "pit_stunned_last_preserved"; value: $pitExisting > $pitProposed; redirectID: $targetID}
     mapSet{map: "pit_stunned_last_tick"; value: gameTime; redirectID: $targetID}
@@ -1586,10 +1655,19 @@ if $baseFrames > 0 {
 # Preserve the old ordinary stun API. Only the two mirrored successful
 # Defense-versus-Power block branches use the exception.
 [Function PitStun(targetID, baseFrames)]
-call PitStunWithChainRule($targetID, $baseFrames, 0);
+call PitStunWithChainRule($targetID, $baseFrames, 0, 0);
 
 [Function PitStunBlockedPower(targetID, baseFrames)]
-call PitStunWithChainRule($targetID, $baseFrames, 1);
+call PitStunWithChainRule($targetID, $baseFrames, 1, 0);
+
+# Use the regular damage path for periodic loss, this wrapper for strikes.
+[Function PitDirectDamage(sourceID, targetID, armorHundredths, healthAmount, inherentStun)]
+call PitApplyDamage($sourceID, $targetID, $armorHundredths, $healthAmount);
+let pitActive = call PitVulnerable($targetID);
+if $pitActive && !$inherentStun && $healthAmount > 0 && (playerID($targetID),alive) {
+    call PitStunWithChainRule($targetID, 30, 0, 1);
+}
+
 
 # PIT 03.5B: Prone is independent of Stunned. Apply only from a
 # committed knockdown source. Base recovery = 30 ticks / GROUND Speed rate.
@@ -1599,6 +1677,7 @@ call PitStunWithChainRule($targetID, $baseFrames, 1);
 if $sourceID != $targetID && playerIDExist($sourceID) && playerIDExist($targetID) && (playerID($targetID),alive) && !(playerID($targetID),map(pit_prone)) && roundState = 2 {
     let pitRate = call PitGroundRate($targetID);
     let pitDuration = call PitScaledFrames(30, $pitRate, 1);
+    call PitVulnerableEffect($targetID, $pitDuration);
     mapSet{map: "pit_prone"; value: 1; redirectID: $targetID}
     call PitChainBreak($targetID, 3);
     mapSet{map: "pit_prone_total"; value: $pitDuration; redirectID: $targetID}
@@ -1610,6 +1689,10 @@ if $sourceID != $targetID && playerIDExist($sourceID) && playerIDExist($targetID
     mapAdd{map: "pit_prone_inflicted"; value: 1; redirectID: $sourceID}
     call PitSuperStrategy($sourceID, max(0, (playerID($sourceID),const(pit_strength))), 2);
     call PitStun($targetID, $stunBase);
+    if (playerID($targetID),map(pit_palm_pending)) > 0 {
+        call PitApplyVulnerable($targetID, (playerID($targetID),map(pit_palm_pending)));
+        mapSet{map: "pit_palm_pending"; value: 0; redirectID: $targetID}
+    }
     if $targetID = ID {
         changeState{value: 9110; ctrl: 0}
     } else {
@@ -1628,6 +1711,7 @@ if $sourceID != $targetID && playerIDExist($sourceID) && playerIDExist($targetID
     } else {
         let pitOrigin = min(0, (playerID($targetID),pos y));
         let pitTicks = min(34, max(18, 16 + floor(-$pitOrigin / 5.0)));
+        call PitVulnerableEffect($targetID, $pitTicks);
         let pitImmune = call PitComboKnockbackImmune($targetID);
         call PitPlanKnockback($sourceID, $targetID);
         mapSet{map: "pit_fall_source"; value: $sourceID; redirectID: $targetID}
@@ -1685,6 +1769,7 @@ if (playerID($targetID),alive) {
         mapSet{map: "pit_combo_block_wait"; value: 0; redirectID: $targetID}
         mapSet{map: "pit_dcc_stage"; value: 0; redirectID: $targetID}
         call PitPlanKnockback($sourceID, $targetID);
+        call PitVulnerableEffect($targetID, 36);
         mapSet{map: "pit_launch_source"; value: $sourceID; redirectID: $targetID}
         let pitLaunchY = min(-6, (playerID($targetID),pos y) - 6);
         mapSet{map: "pit_launch_origin"; value: $pitLaunchY; redirectID: $targetID}
@@ -1712,6 +1797,14 @@ if (playerID($targetID),alive) {
     } else {
         call PitStun($targetID, $pitStunBase);
     }
+    # Palm grants exposure after its own reaction, including delayed landings.
+    if $move = 7 {
+        if $pitProneHit && !(playerID($targetID),map(pit_prone)) {
+            mapSet{map: "pit_palm_pending"; value: 120; redirectID: $targetID}
+        } else {
+            call PitApplyVulnerable($targetID, 120);
+        }
+    }
 }
 
 [Function PitGripFinisher()]
@@ -1722,12 +1815,12 @@ if $pitVictim > 0 && playerIDExist($pitVictim) && (playerID($pitVictim),alive) &
     if $pitPhase = 2 {
         call PitEventSuccess(ID, $pitVictim, 6);
         let pitRaw = call PitCommittedMoveRaw(ID, $pitVictim, 4, const(pit_strength));
-        let pitArmor = call PitPlanArmorDamage($pitRaw, (playerID($pitVictim),map(pit_armor_current)), 0);
-        let pitHP = call PitPlanHealthDamage($pitRaw, $pitArmor, (playerID($pitVictim),const(pit_resistance_pct)), 0);
+        let pitArmor = call PitPlanArmorDamage($pitVictim, $pitRaw, (playerID($pitVictim),map(pit_armor_current)), 0);
+        let pitHP = call PitPlanHealthDamage($pitVictim, $pitRaw, $pitArmor, (playerID($pitVictim),const(pit_resistance_pct)), 0);
         map(pit_basic_spent) := 1;
         call PitStaminaSettle(ID);
         call PitFaceOnContact(ID, $pitVictim);
-        call PitApplyDamage(ID, $pitVictim, $pitArmor, $pitHP);
+        call PitDirectDamage(ID, $pitVictim, $pitArmor, $pitHP, map(pit_combo_move) != 8);
         call PitImpact($pitVictim, $pitArmor / 100.0 + $pitHP);
         map(pit_basic_hits) := map(pit_basic_hits) + 1;
         map(pit_basic_last_damage) := $pitHP;
@@ -1774,7 +1867,9 @@ let pitBase = (playerID($targetID),map(pit_release_base));
 if $pitBase <= 0 {
     let pitBase = 12;
 }
-let pitScaled = call PitStatusFrames($pitBase, (playerID($targetID),const(pit_constitution)));
+let pitReleaseCon = call PitEffectiveConstitution($targetID);
+let pitReleaseVul = call PitVulnerable($targetID);
+let pitScaled = call PitStatusFrames($pitBase + 30 * $pitReleaseVul, $pitReleaseCon);
 mapSet{map: "pit_release_frames"; value: max($pitBase, $pitScaled); redirectID: $targetID}
 mapSet{map: "pit_release_scaled"; value: $pitScaled; redirectID: $targetID}
 mapSet{map: "pit_release_tick"; value: gameTime; redirectID: $targetID}
@@ -2568,9 +2663,9 @@ if pos y >= 0 && vel y > 0 {
     map(pit_throw_base) := 0;
     map(pit_throw_raw) := 0;
     if playerIDExist($pitSource) && $pitSource != ID {
-        let pitArm = call PitPlanArmorDamage($pitRaw, map(pit_armor_current), 0);
-        let pitHP = call PitPlanHealthDamage($pitRaw, $pitArm, const(pit_resistance_pct), 0);
-        call PitApplyDamage($pitSource, ID, $pitArm, $pitHP);
+        let pitArm = call PitPlanArmorDamage(ID, $pitRaw, map(pit_armor_current), 0);
+        let pitHP = call PitPlanHealthDamage(ID, $pitRaw, $pitArm, const(pit_resistance_pct), 0);
+        call PitDirectDamage($pitSource, ID, $pitArm, $pitHP, $pitBase > 0);
         call PitImpact(ID, $pitArm / 100.0 + $pitHP);
         mapAdd{map: "pit_dcc_count"; value: 1; redirectID: $pitSource}
         mapSet{map: "pit_dcc_last_base"; value: $pitBase; redirectID: $pitSource}
@@ -2800,6 +2895,12 @@ if !isHelper && map(pit_core_version) = 1 && (roundState < 2 || !map(pit_resourc
     map(pit_stamina_current) := const(pit_stamina_max);
     map(pit_regrapple_until) := 0;
     map(pit_exhausted) := 0;
+    map(pit_vul_until) := 0;
+    map(pit_vul_exhaust) := 0;
+    map(pit_vul_lock) := -1;
+    map(pit_palm_pending) := 0;
+    map(pit_sta_flash) := 0;
+    map(pit_sta_flash_tick) := -1;
     map(pit_action_rate) := 0;
     map(pit_air_rate_locked) := 1;
     map(pit_crouch_rate) := 1;
@@ -2967,7 +3068,7 @@ if roundState = 2 && !isHelper && alive {
     }
     if gameTime < map(pit_stunned_until) {
         ctrlSet{value: 0}
-        if !map(pit_prone) && (stateType = S || stateType = C) && pos y >= 0 && stateNo != 9101 && stateNo != 9102 && stateNo != 9103 && stateNo != 9105 && stateNo != 9106 && stateNo != 9111 && stateNo != 9112 && stateNo != 9720 && stateNo != 9130 && stateNo != 9131 {
+        if !map(pit_prone) && (stateType = S || stateType = C) && pos y >= 0 && stateNo != 9101 && stateNo != 9102 && stateNo != 9103 && stateNo != 9105 && stateNo != 9106 && stateNo != 9111 && stateNo != 9112 && stateNo != 9720 && stateNo != 9760 && stateNo != 9721 && stateNo != 9130 && stateNo != 9131 {
             let pitReaction = call PitGroundStunState(ID, 0);
             changeState{value: $pitReaction; ctrl: 0}
         }
@@ -3172,8 +3273,8 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                 # Winner supplies Strength; loser supplies Armor and Resistance.
                 call PitEventSuccess(ID, $pitOtherID, 2);
                 let pitCounterRaw = call PitCommittedMoveRaw(ID, $pitOtherID, $pitOwnAction, $pitOwnStrength);
-                let pitCounterArmor = call PitPlanArmorDamage($pitCounterRaw, $pitOtherArmor, $pitOtherProne);
-                let pitCounterDamage = call PitPlanHealthDamage($pitCounterRaw, $pitCounterArmor, $pitOtherResistance, $pitOtherProne);
+                let pitCounterArmor = call PitPlanArmorDamage($pitOtherID, $pitCounterRaw, $pitOtherArmor, $pitOtherProne);
+                let pitCounterDamage = call PitPlanHealthDamage($pitOtherID, $pitCounterRaw, $pitCounterArmor, $pitOtherResistance, $pitOtherProne);
                 map(pit_counter_winner_action) := $pitOwnAction;
                 map(pit_counter_wins) := map(pit_counter_wins) + 1;
                 map(pit_counter_last_winner) := $pitOwnAction;
@@ -3201,7 +3302,7 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                 call PitFaceOnContact(ID, $pitOtherID);
                 map(pit_basic_spent) := 1;
                 if $pitCounterRaw > 0 {
-                    call PitApplyDamage(ID, $pitOtherID, $pitCounterArmor, $pitCounterDamage);
+                    call PitDirectDamage(ID, $pitOtherID, $pitCounterArmor, $pitCounterDamage, $pitOwnAction != 3 || $pitOwnMove = 4 || (p2,stateType = A));
                     call PitImpact($pitOtherID, $pitCounterArmor / 100.0 + $pitCounterDamage);
                 }
                 if $pitOwnMove >= 4 {
@@ -3334,10 +3435,10 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                         }
                         let pitControlRaw = call PitCommittedMoveRaw($pitControlID, $pitAttackID, 3, $pitControlStrength);
                     }
-                    let pitAttackArmor = call PitPlanArmorDamage($pitAttackRaw, $pitAttackTargetArmor, 0);
-                    let pitControlArmor = call PitPlanArmorDamage($pitControlRaw, $pitControlTargetArmor, 0);
-                    let pitAttackDamage = call PitPlanHealthDamage($pitAttackRaw, $pitAttackArmor, $pitControlResistance, 0);
-                    let pitControlDamage = call PitPlanHealthDamage($pitControlRaw, $pitControlArmor, $pitAttackResistance, 0);
+                    let pitAttackArmor = call PitPlanArmorDamage($pitControlID, $pitAttackRaw, $pitAttackTargetArmor, 0);
+                    let pitControlArmor = call PitPlanArmorDamage($pitAttackID, $pitControlRaw, $pitControlTargetArmor, 0);
+                    let pitAttackDamage = call PitPlanHealthDamage($pitControlID, $pitAttackRaw, $pitAttackArmor, $pitControlResistance, 0);
+                    let pitControlDamage = call PitPlanHealthDamage($pitAttackID, $pitControlRaw, $pitControlArmor, $pitAttackResistance, 0);
                     # Both directions were planned first. Align both before
                     # either transaction (including simultaneous lethal trade).
                     call PitFaceOnContact(ID, $pitOtherID);
@@ -3353,11 +3454,11 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                     if (playerID($pitControlID),map(pit_combo_move)) = 4 {
                         if !(playerID($pitControlID),map(pit_basic_spent)) {
                             if !$pitAttackPaid {
-                                call PitApplyDamage($pitAttackID, $pitControlID, $pitAttackArmor, $pitAttackDamage);
+                                call PitDirectDamage($pitAttackID, $pitControlID, $pitAttackArmor, $pitAttackDamage, (playerID($pitAttackID),map(pit_combo_move)) = 1);
                                 mapSet{map: "pit_basic_spent"; value: 1; redirectID: $pitAttackID}
                                 call PitImpact($pitControlID, $pitAttackArmor / 100.0 + $pitAttackDamage);
                             }
-                            call PitApplyDamage($pitControlID, $pitAttackID, $pitControlArmor, $pitControlDamage);
+                            call PitDirectDamage($pitControlID, $pitAttackID, $pitControlArmor, $pitControlDamage, 1);
                             mapSet{map: "pit_basic_spent"; value: 1; redirectID: $pitControlID}
                             call PitImpact($pitAttackID, $pitControlArmor / 100.0 + $pitControlDamage);
                             mapSet{map: "pit_counter_winner_action"; value: 3; redirectID: $pitControlID}
@@ -3371,10 +3472,10 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                         }
                     } else if $pitOwnAction = 1 {
                         if !$pitAttackPaid {
-                            call PitApplyDamage(ID, $pitOtherID, $pitAttackArmor, $pitAttackDamage);
+                            call PitDirectDamage(ID, $pitOtherID, $pitAttackArmor, $pitAttackDamage, (playerID($pitAttackID),map(pit_combo_move)) = 1);
                             call PitImpact($pitOtherID, $pitAttackArmor / 100.0 + $pitAttackDamage);
                         }
-                        call PitApplyDamage($pitOtherID, ID, $pitControlArmor, $pitControlDamage);
+                        call PitDirectDamage($pitOtherID, ID, $pitControlArmor, $pitControlDamage, 0);
                         call PitImpact(ID, $pitControlArmor / 100.0 + $pitControlDamage);
                         map(pit_release_base) := 12;
                         map(pit_release_scaled) := 0;
@@ -3385,10 +3486,10 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
                         changeState{value: 9103; ctrl: 0}
                     } else {
                         if !$pitAttackPaid {
-                            call PitApplyDamage($pitOtherID, ID, $pitAttackArmor, $pitAttackDamage);
+                            call PitDirectDamage($pitOtherID, ID, $pitAttackArmor, $pitAttackDamage, (playerID($pitAttackID),map(pit_combo_move)) = 1);
                             call PitImpact(ID, $pitAttackArmor / 100.0 + $pitAttackDamage);
                         }
-                        call PitApplyDamage(ID, $pitOtherID, $pitControlArmor, $pitControlDamage);
+                        call PitDirectDamage(ID, $pitOtherID, $pitControlArmor, $pitControlDamage, 0);
                         call PitImpact($pitOtherID, $pitControlArmor / 100.0 + $pitControlDamage);
                         mapSet{map: "pit_release_base"; value: 12; redirectID: $pitOtherID}
                         mapSet{map: "pit_release_scaled"; value: 0; redirectID: $pitOtherID}
@@ -3455,14 +3556,14 @@ if roundState = 2 && !isHelper && numEnemy > 0 {
             if !$pitWaitWinner && !($pitOtherComplex && $pitOtherPhase = 2 && $pitIn && !(p2,map(pit_basic_spent))) && ($pitOwnAction != 3 || $pitOwnMove = 4 || $pitCanGrip) && ((p2,stateType != L) || ($pitOtherProne && $pitOutAllowed)) && $pitOtherState != 9102 && $pitOtherState != 9103 && $pitOtherState != 9111 && $pitOtherState != 9112 && $pitOtherState != 9114 && $pitOtherState != 9720 && map(pit_combo_grip) = 0 {
                 call PitEventSuccess(ID, $pitOtherID, cond($pitOwnAction = 3 && $pitOwnMove != 4, 4, 1));
                 let pitBasicRaw = call PitCommittedMoveRaw(ID, $pitOtherID, $pitOwnAction, $pitOwnStrength);
-                let pitBasicArmor = call PitPlanArmorDamage($pitBasicRaw, $pitOtherArmor, $pitOtherProne);
-                let pitBasicDamage = call PitPlanHealthDamage($pitBasicRaw, $pitBasicArmor, $pitOtherResistance, $pitOtherProne);
+                let pitBasicArmor = call PitPlanArmorDamage($pitOtherID, $pitBasicRaw, $pitOtherArmor, $pitOtherProne);
+                let pitBasicDamage = call PitPlanHealthDamage($pitOtherID, $pitBasicRaw, $pitBasicArmor, $pitOtherResistance, $pitOtherProne);
                 call PitFaceOnContact(ID, $pitOtherID);
                 map(pit_basic_spent) := 1;
                 call PitStaminaSettle(ID);
                 map(pit_basic_hits) := map(pit_basic_hits) + 1;
                 map(pit_basic_last_damage) := $pitBasicDamage;
-                call PitApplyDamage(ID, $pitOtherID, $pitBasicArmor, $pitBasicDamage);
+                call PitDirectDamage(ID, $pitOtherID, $pitBasicArmor, $pitBasicDamage, $pitOwnMove = 1 || ($pitOwnMove >= 4 && $pitOwnMove != 8) || ($pitOwnAction = 4 && $pitGroundTarget));
                 call PitImpact($pitOtherID, $pitBasicArmor / 100.0 + $pitBasicDamage);
                 if $pitOwnMove >= 4 {
                     call PitSpecialReaction(ID, $pitOtherID, $pitOwnMove, 0, cond($pitOwnMove = 4, 18, 30));
@@ -3595,8 +3696,12 @@ if !isHelper && map(pit_core_version) = 1 {
     appendToClipboard{text: "\nSUP UNITS %v | BL %v RNT %v | LAST KIND %v PAID %v REQ %v"; params: map(pit_super_units), map(pit_super_bl_units) / 10000.0, map(pit_super_rnt_units) / 10000.0, map(pit_super_last_kind), map(pit_super_last_units) / 10000.0, map(pit_super_last_requested_units) / 10000.0}
     appendToClipboard{text: "\nDMG HP O %v/%v I %v/%v | ARM O %v/%v I %v/%v"; params: map(pit_damage_out_requested), map(pit_damage_out_actual), map(pit_damage_in_requested), map(pit_damage_in_actual), map(pit_armor_out_requested), map(pit_armor_out_actual), map(pit_armor_in_requested), map(pit_armor_in_actual)}
     appendToClipboard{text: "\nAG SRC %v | BASE %v | FACTOR %v | GAIN %v"; params: map(pit_grant_last_source), map(pit_grant_last_base), map(pit_grant_last_factor), map(pit_grant_last_actual)}
-    appendToClipboard{text: "\nATTR STR %v MGT %v BRU %v RES %v DEF %v"; params: const(pit_strength), const(pit_might), const(pit_brutality_pct), const(pit_resistance_pct), const(pit_defense)}
-    appendToClipboard{text: " | SPD %v AGI %v VIT %v CON %v | BL %v RNT %v STG %v"; params: const(pit_speed), const(pit_agility), const(pit_vitality), const(pit_constitution), const(pit_bloodlust_pct), const(pit_resentment_pct), const(pit_strategy_pct)}
+    let pitDbgDef = call PitEffectiveDefense(ID);
+    let pitDbgCon = call PitEffectiveConstitution(ID);
+    let pitDbgVul = call PitVulnerable(ID);
+    appendToClipboard{text: "\nVUL %v REM %v LOCK %v EXH %v"; params: $pitDbgVul, max(0, map(pit_vul_until) - gameTime), map(pit_vul_lock), map(pit_vul_exhaust)}
+    appendToClipboard{text: "\nATTR STR %v MGT %v BRU %v RES %v DEF %v"; params: const(pit_strength), const(pit_might), const(pit_brutality_pct), cond($pitDbgVul, 0, const(pit_resistance_pct)), $pitDbgDef}
+    appendToClipboard{text: " | SPD %v AGI %v VIT %v CON %v | BL %v RNT %v STG %v"; params: const(pit_speed), const(pit_agility), const(pit_vitality), $pitDbgCon, const(pit_bloodlust_pct), const(pit_resentment_pct), const(pit_strategy_pct)}
     let pitDebugRate = call PitGroundRate(ID);
     let pitDebugCrouch = call PitScaledFrames(4, $pitDebugRate, 2);
     appendToClipboard{text: "\nMOV RATE %v | F/B/R %v/%v/%v | VX %v | CR %vf"; params: $pitDebugRate, const(velocity.walk.fwd.x) * $pitDebugRate, const(velocity.walk.back.x) * $pitDebugRate, const(velocity.run.fwd.x) * $pitDebugRate, vel x, $pitDebugCrouch}
@@ -3620,7 +3725,7 @@ if !isHelper && map(pit_core_version) = 1 {
     appendToClipboard{text: "\nAGI RATE %v | ACT %v PH %v | T %v E %v | TOTAL %v REC %v | ANIM %v"; params: $pitDbgAgi, $pitDbgAction, map(pit_phase), time, $pitDbgElem, $pitDbgTotal, $pitDbgRecovery, anim}
     let pitTurnLeft = cond(map(pit_turn_pending), max(0, map(pit_turn_until) - gameTime), 0);
     appendToClipboard{text: "\nTURN P %v REM %v DUR %v EL %v | N %v C %v G %v GC %v | SIDE %v/%v F %v HIT %v KB %v"; params: map(pit_turn_pending), $pitTurnLeft, map(pit_turn_duration), map(pit_turn_elapsed), map(pit_turn_count), map(pit_turn_complete), max(0, map(pit_turn_grace_until) - gameTime), map(pit_turn_grace_count), map(pit_turn_seen_side), map(pit_turn_facing_side), facing, map(pit_turn_contact_count), map(pit_knockback_dir)}
-    let pitConRate = call PitAttributeRate(const(pit_constitution));
+    let pitConRate = call PitAttributeRate($pitDbgCon);
     appendToClipboard{text: "\nCON RATE %v | STN BASE %v SCALED %v REM %v KEEP %v | REL BASE %v STN %v PROT %v"; params: $pitConRate, map(pit_stunned_last_base), map(pit_stunned_last_scaled), $pitLockLeft, map(pit_stunned_last_preserved), map(pit_release_base), map(pit_release_scaled), map(pit_release_frames)}
 }
 
