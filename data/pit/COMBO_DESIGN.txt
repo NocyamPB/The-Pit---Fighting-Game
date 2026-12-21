@@ -1,3 +1,7 @@
+THE PIT - 05.2 - FIVE STATUS EFFECTS
+See STATUS_05_2.txt for current values, routes and playtest notes.
+This supersedes earlier status plans and finisher damage values below.
+
 05.1 - Heavy STR 25. Palm now grants guaranteed EFF-01 Vulnerable (see README).
 03.8A.2: Strategy rewards active for blocks/counters, Prone entry, vulnerable
 damage, actual enemy stamina drains and actual Armor grants. See SUPER_DESIGN.
@@ -139,7 +143,7 @@ Might/Defense roll is introduced. All raw values use the existing
 Armor-first/Resistance-on-overflow rules. Prone applies existing rules.
 
 ALL-ROUNDER
-1 A A Cutting Slash: existing 125% STR, 12 base Stunned; unchanged.
+1 A A Cutting Slash: 100% STR, 12 base Stunned, Bleeding roll.
 2 D D Defensive Dash: existing 25 base Armor, 63 units at SPD5; new sound
   and white flash. Full cost 14 with successful opener; 13 if whiff.
 4 D C Shoulder Bash: 100% STR (20), forward step, 18f regular/48f counter
@@ -165,7 +169,7 @@ HEAVY
   C whiff can also branch (no guaranteed Prone). Full cost 17.
 D C C Head Throw: previously validated overhead throw, 25 raw, 30/90f
   Stunned on ground contact, Prone, unchanged 20f minimum fresh press.
-9 D P P Jump Kick: 250% STR (62.5), airborne advancing kick, speed 6 KB;
+9 D P P Jump Kick: 200% STR (50) plus Burning, airborne advancing kick, speed 6 KB;
   30f regular base Stunned. Either Power counter => Prone and +30f
   base Stunned. The last P is explicitly a true Power->Control counter (including
   pre-active interception); prior counter also qualifies. The final

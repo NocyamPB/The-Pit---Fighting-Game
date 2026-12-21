@@ -1,3 +1,7 @@
+THE PIT - 05.2 - FIVE STATUS EFFECTS
+See STATUS_05_2.txt for current values, routes and playtest notes.
+This supersedes earlier status plans and finisher damage values below.
+
 THE PIT - 05.1a - RECOVERY TIMING GUARD
 After 8ca9fd0, IKEMEN GO 1.0 reported integer division by zero on
 21 Dec 2026 at 01:43:14. The call stack matches PitBasicRecoveryEnd

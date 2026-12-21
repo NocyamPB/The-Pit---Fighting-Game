@@ -65,9 +65,49 @@ const sprites={C:bolt(0,false,255),D:bolt(0,true,255),F:bolt(2,false,255),R:bolt
  a:shield,b:()=>0xbdfbffff,
  c:fracture(0,115),d:fracture(0,182),e:fracture(1,204),
  f:fracture(2,202),g:fracture(3,165),h:fracture(4,108),i:fracture(5,48)}
+// 05.2: pixel silhouettes with a one-pixel contrasting rim.
+function badge(shape, paint, rim=0x270f22ff){
+ return (x,y)=>shape(x,y)?paint(x,y):[[-1,0],[1,0],[0,-1],[0,1]].some(([i,j])=>shape(x+i,y+j))?rim:0
+}
+const drop=badge((x,y)=>(x-15)**2+(y-20)**2<=85||y>=2&&y<20&&Math.abs(x-15)<=(y-1)*.55,
+ (x,y)=>(x-11)**2+(y-18)**2<5?0xffddd9ff:x+y<33?0xff475bff:x+y<40?0xd8183eff:0x890e31ff)
+function flame(t){return badge((x,y)=>{
+ let a=x-15-2*Math.sin(y*.4+t)
+ return y>1&&y<30&&(Math.abs(a)<(y<18?y*.48:Math.sqrt(Math.max(0,108-(y-19)**2)))||(y>10&&y<22&&Math.abs(x-15)<11&&Math.abs(x-15)>18-y*.65))
+},(x,y)=>Math.abs(x-15)<(y-15)*.45?0xfff9afff:Math.abs(x-15)<(y-5)*.38?0xffb420ff:0xff5524ff,0x7c2418ff)}
+function star(x,y,cx,cy,r){
+ let a=Math.atan2(x-cx,cy-y)
+ return Math.hypot(x-cx,y-cy)<r*(.67+.32*Math.cos(5*a))
+}
+const dizzy=badge((x,y)=>star(x,y,10,11,10)||star(x,y,22,21,10)||star(x,y,24,6,5)||star(x,y,7,25,5),
+ (x,y)=>(x+y)%14<6?0xffef85ff:0xffbe22ff,0x5b3120ff)
+const steel=(x,y)=>{
+ let c=shield(x,y,false)
+ if(!c)return 0
+ if(c===0x391822ff)return 0x18243cff
+ if(c===0xffefbcff)return 0xe7fcffff
+ if(c===0xffad36ff)return 0x81b8dfff
+ return Math.abs(x-15)<=1||Math.abs(y-13)<=1?0xffffffff:x<15?0x7293afff:0x435a80ff
+}
+const wrath=badge((x,y)=>y>=3&&y<=28&&Math.abs(x-15)<Math.min(13,32-y)&&(y>=10||Math.abs(x-15)>11-y),
+ (x,y)=>{let a=Math.abs(x-15)
+ if(a>1&&a<10&&y>=16-a*.55&&y<=20-a*.72)return 0xfff9cfff
+ if(a<6&&Math.abs(y-21-a*.55)<1.6)return 0x420e24ff
+ return y<9+a*.5?0xff7492ff:y<17?0xf11846ff:0xa20831ff})
+Object.assign(sprites,{j:drop,k:flame(0),l:dizzy,m:steel,n:wrath,
+ o:badge((x,y)=>star(x,y,15,15,15),(_,y)=>y<14?0xfffaccff:0xffcb26ff,0xcf702aff),
+ p:flame(2),q:flame(4),
+ r:(x,y)=>{let a=Math.abs(Math.hypot((x-15)*1.65,y-16)-14+Math.sin(y*1.7)*1.5)
+ return a<1.4?0xff143c70:a<3?0xed16432e:0},
+ s:(x,y)=>Math.abs(x-15)+Math.abs(y-15)<3?0xffffedff:Math.abs((x-15)*(y-15))<6?0xaddcffee:0,
+ t:(x,y)=>{let a=Math.hypot(x-15,y-15);return a>12&&a<14?0xff335a99:a>10&&a<=12?0xff818a44:0}
+})
+if(process.argv.includes('--preview'))fs.writeFileSync('badges.png',png(640,128,(x,y)=>sprites['jklmn'[x>>7]]((x%128)>>2,y>>2)||0x1b2132ff))
+
+
 // Keep original atlas offsets relative to the local data block.
 let path='data/pit/armor_bar.sff',s=fs.readFileSync(path),n=s.readUInt32LE(40),base=s.readUInt32LE(52)
-assert.equal(base,512+28*n);const total=30+Object.keys(sprites).length;assert([30,38,total].includes(n))
+assert.equal(base,512+28*n);const total=30+Object.keys(sprites).length;assert([30,38,45,total].includes(n))
 let header=Buffer.from(s.subarray(0,512)),nodes=[s.subarray(512,512+30*28)]
 let last=512+29*28,off=s.readUInt32LE(last+16)+s.readUInt32LE(last+20),data=[s.subarray(base,base+off)]
 let used=new Set(Array.from({length:30},(_,i)=>s.readUInt16LE(514+28*i)))
@@ -92,7 +132,7 @@ if(process.argv.includes('--preview'))fs.writeFileSync('bolt.png',png(800,160,(x
 
 // Mono PCM. Filtered noise shapes two breaths. Recovery uses rising partials.
 function cue(i){
- const sr=22050,N=Math.floor(sr*[.56,.74,.32,.38][i]),wav=Buffer.alloc(44+2*N)
+ const sr=22050,N=Math.floor(sr*[.56,.74,.32,.38,.24,.6,.85,.43,.49,.77,.44,.71][i]),wav=Buffer.alloc(44+2*N)
  wav.write('RIFF');wav.writeUInt32LE(36+N*2,4);wav.write('WAVEfmt ',8)
  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22)
  wav.writeUInt32LE(sr,24);wav.writeUInt32LE(sr*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34)
@@ -119,6 +159,22 @@ function cue(i){
          (Math.sin(phase)+.39*Math.sin(phase*1.479))
      }
    }
+   // 05.2. Short deterministic cues. No engine RNG calls.
+   if(i>=4){
+     const sin=Math.sin,tail=Math.exp(-5*u),click=(freq)=>sin(p*freq)
+     env=Math.min(1,t*130)*Math.min(1,(1-u)*10)
+     if(i===4)sample=tail*(.64*(noise-slow)+.42*sin(p*(820-2000*t)))+.2*sin(p*(1050-2900*t))*Math.exp(-((t-.09)**2)*2400)
+     if(i===5)sample=(.18*slow+.1*fast+.4*(noise-fast)*(Math.cos(103*t+sin(61*t))>.95?1:0))*Math.sin(Math.PI*u)
+     if(i===6)sample=tail*(.56*sin(p*(130-60*u))+.4*slow)+.079*(click(1820)+click(1824))*Math.sin(Math.PI*u)
+     if(i===7||i===8){
+       const f=i===7?640:385
+       sample=(.28*click(f)+.15*click(f*2.72)+.13*click(f*4.08)+.09*click(f*6.24))*Math.exp(-4*u)+.56*noise*Math.exp(-65*t)
+     }
+     if(i===9)sample=Math.sin(Math.PI*u)*(.87*slow+.24*sin(p*(76+11*sin(7*t)))+.1*click(134)+.12*fast)
+     if(i===10)sample=.52*sin(p*(67-18*u))*(Math.exp(-34*t)+.75*Math.exp(-32*Math.abs(t-.17)))
+     if(i===11)sample=Math.sin(Math.PI*u)*(.68*slow+.23*fast+.13*sin(p*(121-59*u)))
+   }
+
    wav.writeInt16LE(Math.round(30000*env*Math.max(-1,Math.min(1,sample))),44+2*k)
  }
  return wav
@@ -130,15 +186,15 @@ for(let name of ['prototype','prototype_b']){
  for(let i=0;i<count;i++){
    assert(pos && pos+16<=b.length)
    if(b.readInt32LE(pos+8)===9743){
-     assert([3,4].includes(count-i));original=pos;count=i;break
+     assert([3,4,12].includes(count-i));original=pos;count=i;break
    }
    prev=pos;pos=b.readUInt32LE(pos)
  }
  const chunks=[b.subarray(0,original)]
- b.writeUInt32LE(count+4,16);b.writeUInt32LE(original,prev)
- for(let i=0;i<4;i++){
+ b.writeUInt32LE(count+12,16);b.writeUInt32LE(original,prev)
+ for(let i=0;i<12;i++){
    const wave=cue(i),h=Buffer.alloc(16)
-   original+=16+wave.length;h.writeUInt32LE(i===3?0:original)
+   original+=16+wave.length;h.writeUInt32LE(i===11?0:original)
    h.writeUInt32LE(wave.length,4);h.writeUInt32LE(9743,8);h.writeUInt32LE(i,12)
    chunks.push(h,wave)
  }

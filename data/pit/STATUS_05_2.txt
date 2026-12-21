@@ -1,0 +1,86 @@
+THE PIT   /   DEVELOPMENT 05.2   /   LOCAL PLAYTEST
+===================================================
+
+Use two human players in Versus. A is Attack, D Defense, C Control and P
+Power. The letters describe actions, independent of keyboard bindings.
+Ctrl+D shows effective ratings, the latest application roll and timers.
+One second is 60 combat frames. Existing 05.1a timing guard retained.
+
+ALL-ROUNDER
+  A A      Cutting Slash. The second A is 100% STR plus Chain damage.
+           Bleeding rolls on that hit. Fresh Heavy resists well. At 5
+           Might vs 9 Defense, only 10% of attempts apply it. Look for
+           the red drop and its count. Try the move on a Dazed opponent.
+  D D      Defensive Dash extinguishes Burning on entry.
+
+HEAVY
+  A P      Pushing Stance rolls for 180 base frames of Dazed. Against a
+           fresh All-Rounder this is a 70% roll. Yellow stars appear
+           immediately. Check that the timer waits out the initial
+           knockdown, Prone and Stun. Later hits do not pause it again.
+  D D      Body of Steel removes all Bleeding and Dazed on entry. Its
+           normal Armor grant still diminishes. Finish the move to earn
+           a 5s shield with 1 charge, 20% reduction and +3 Defense.
+           Try starting Power before an opponent's Attack reaches you.
+  D P P    Jump Kick. The final kick has normal Power damage plus Chain.
+           On contact its guaranteed fire snapshots STR + Chain bonus.
+           With Heavy STR 25 and two continuations, expect 65 raw direct
+           damage and a 40-point fire budget. Watch Armor melt first.
+  D C C    Head Throw. Connect Control and press Control again during
+           the hold, after 20 frames. Landing grants 8s of Frenzy.
+           Check Chain time, Stamina costs and 5s exposure on expiry.
+
+COMBAT CONTRACT
+  Only the configured contact rolls. EFF-01 still modifies duration by
+  Might, Defense and Constitution. Buffs use fixed durations. New status
+  damage and reaction rewards are separate from the initiating strike.
+  Rounding of boosted or halved ratings is upward, minimum 1. Strength
+  retains fractions. Action timings already committed keep their rate.
+
+  Bleeding uses one independent invisible timer per wound. No gameplay
+  stack limit. The engine still has a per-player HelperMax setting.
+  One tick is 1/10 of the application, every 30 frames for 300 base
+  frames. Vulnerable doubles clock progress, preserving partial ticks.
+  Armor and Fortified do not reduce it. Body of Steel invalidates the
+  entire old generation of timers, so no late ticks can escape a cleanse.
+
+  Burning ticks every 12 frames. It uses a linearly descending series
+  of weights from 25 through 1. A refresh adds unspent raw damage and
+  restarts over 360 base frames (30 weights). Shortening removes tail
+  ticks. Longer durations spread the budget over the available ticks.
+  Armor takes double, or 2.5 times while Prone. Only the raw overflow
+  reaches Health. Defense against fire never spends a Fortified charge.
+
+  Both periodic effects can KO. They share fractional Health carry per
+  victim. They do not turn the fighter, trigger Stun or consume exposure.
+  Vulnerable skips Resistance and Armor. Burning has no extra acceleration.
+  Burning Armor awards 25% Bloodlust and 75% Strategy weighting instead
+  of the regular attacker Armor reward. Resentment retains half weighting.
+
+  Dazed halves Might, Speed, Agility and Defense. Halving stacks with
+  Exhaustion and Vulnerable. The longer remaining timer wins. Running
+  and double jumps are locked. Super spending is still a future system.
+  Dazed alone never breaks Chain. The attacker Strategy weight on actual
+  damage is 50% with either Exhaustion or Dazed and 75% with both.
+
+  Fortified keeps the larger charge count and duration on refresh.
+  A direct hit or absorbed reaction consumes a charge. A single strike
+  never spends twice for its accompanying reaction. Ordinary exposure
+  can be absorbed. Running exposure overrides protection. Grapples keep
+  their hold and throw reactions. Fortified absorbs ordinary Stun, push
+  and knockdown without breaking Chain. An absorbed counter allows the
+  protected action to continue. The defender earns half the raw amount
+  times Resentment plus half times Strategy, in addition to normal loss
+  rewards. No charge is spent on either periodic damage type.
+
+  Frenzy refreshes on a new Head Throw. Strength, Vitality, Stamina costs
+  and incoming damage multiply by 1.5. Speed, Agility and Might multiply
+  by 1.25. Fortified and Frenzy together give 1.2x incoming damage on
+  eligible hits. Frenzy freezes Chain time, with ordinary Chain breaks
+  intact. Dazed and Exhaustion coexist. There is no special Super bonus.
+
+PLAYTEST PRIORITIES
+  Check mirrored players, corner trades, the star height on knockdowns,
+  stacked icon readability, audio balance and whether +3 Defense is fair.
+  Death animations are future work. Test online only with matching data
+  and both sets of fighter files. This checkpoint was tested offline.
