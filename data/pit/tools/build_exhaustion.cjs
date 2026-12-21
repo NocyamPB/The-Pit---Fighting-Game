@@ -102,12 +102,19 @@ Object.assign(sprites,{j:drop,k:flame(0),l:dizzy,m:steel,n:wrath,
  s:(x,y)=>Math.abs(x-15)+Math.abs(y-15)<3?0xffffedff:Math.abs((x-15)*(y-15))<6?0xaddcffee:0,
  t:(x,y)=>{let a=Math.hypot(x-15,y-15);return a>12&&a<14?0xff335a99:a>10&&a<=12?0xff818a44:0}
 })
+// 05.3: translucent star, amber motion chevrons, dust and spent shield.
+sprites.u=(x,y)=> Math.abs(x-15)+Math.abs(y-15)<3?0xffffffed:Math.abs((x-15)*(y-15))<5?0xffffff88:0
+sprites.v=(x,y)=>{const a=x-Math.abs(y-15)*.65
+ return y<3||y>27?0:[1,12].some(i=>a>=i&&a<i+8)?(y<15?0xffee91ff:0xff971eff):[0,11].some(i=>a>=i&&a<i+10)?0x75311aff:0}
+sprites.w=(x,y)=>{let r=Math.min(Math.hypot(x-8,y-19),Math.hypot(x-16,y-13)-3,Math.hypot(x-23,y-17))
+ return r<6?0xeacda69a:r<9?0xceae884e:0}
+sprites.x=(x,y)=>steel(x,y)?0x607284ab:0
 if(process.argv.includes('--preview'))fs.writeFileSync('badges.png',png(640,128,(x,y)=>sprites['jklmn'[x>>7]]((x%128)>>2,y>>2)||0x1b2132ff))
 
 
 // Keep original atlas offsets relative to the local data block.
 let path='data/pit/armor_bar.sff',s=fs.readFileSync(path),n=s.readUInt32LE(40),base=s.readUInt32LE(52)
-assert.equal(base,512+28*n);const total=30+Object.keys(sprites).length;assert([30,38,45,total].includes(n))
+assert.equal(base,512+28*n);const total=30+Object.keys(sprites).length;assert([30,38,45,56,total].includes(n))
 let header=Buffer.from(s.subarray(0,512)),nodes=[s.subarray(512,512+30*28)]
 let last=512+29*28,off=s.readUInt32LE(last+16)+s.readUInt32LE(last+20),data=[s.subarray(base,base+off)]
 let used=new Set(Array.from({length:30},(_,i)=>s.readUInt16LE(514+28*i)))
@@ -132,7 +139,7 @@ if(process.argv.includes('--preview'))fs.writeFileSync('bolt.png',png(800,160,(x
 
 // Mono PCM. Filtered noise shapes two breaths. Recovery uses rising partials.
 function cue(i){
- const sr=22050,N=Math.floor(sr*[.56,.74,.32,.38,.24,.6,.85,.43,.49,.77,.44,.71][i]),wav=Buffer.alloc(44+2*N)
+ const sr=22050,N=Math.floor(sr*[.56,.74,.32,.38,.24,.6,.85,.43,.49,.77,.44,.71,.31,.28,.24,.36][i]),wav=Buffer.alloc(44+2*N)
  wav.write('RIFF');wav.writeUInt32LE(36+N*2,4);wav.write('WAVEfmt ',8)
  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22)
  wav.writeUInt32LE(sr,24);wav.writeUInt32LE(sr*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34)
@@ -175,6 +182,18 @@ function cue(i){
      if(i===11)sample=Math.sin(Math.PI*u)*(.68*slow+.23*fast+.13*sin(p*(121-59*u)))
    }
 
+   // Compressed rough voiced effort, whoosh and floor/wall transients.
+   if(i===12){
+     const phase=p*(112+49*Math.sin(4*t)-81*t)+.14*Math.sin(91*t)
+     const voice=Math.sin(phase)+.52*Math.sin(2*phase)+.72*Math.sin(4*phase)+.32*Math.sin(9*phase)
+     sample=(.24*voice+.25*slow+.09*fast)*(.85+.15*Math.sin(257*t))
+     env*=Math.min(1,t*60)*Math.pow(1-u,.48)
+   }
+   if(i===13)sample=(fast+.38*Math.sin(p*(280-380*t)))*Math.sin(Math.PI*u)
+   if(i>=14){
+     let hz=i===14?140:220
+     sample=.7*Math.sin(p*(hz/(1+9*t)))*Math.exp(-10*t)+1.5*slow*Math.exp(-8*t)+.45*noise*Math.exp(-42*t)
+   }
    wav.writeInt16LE(Math.round(30000*env*Math.max(-1,Math.min(1,sample))),44+2*k)
  }
  return wav
@@ -186,15 +205,15 @@ for(let name of ['prototype','prototype_b']){
  for(let i=0;i<count;i++){
    assert(pos && pos+16<=b.length)
    if(b.readInt32LE(pos+8)===9743){
-     assert([3,4,12].includes(count-i));original=pos;count=i;break
+     assert([3,4,12,16].includes(count-i));original=pos;count=i;break
    }
    prev=pos;pos=b.readUInt32LE(pos)
  }
  const chunks=[b.subarray(0,original)]
- b.writeUInt32LE(count+12,16);b.writeUInt32LE(original,prev)
- for(let i=0;i<12;i++){
+ b.writeUInt32LE(count+16,16);b.writeUInt32LE(original,prev)
+ for(let i=0;i<16;i++){
    const wave=cue(i),h=Buffer.alloc(16)
-   original+=16+wave.length;h.writeUInt32LE(i===11?0:original)
+   original+=16+wave.length;h.writeUInt32LE(i===15?0:original)
    h.writeUInt32LE(wave.length,4);h.writeUInt32LE(9743,8);h.writeUInt32LE(i,12)
    chunks.push(h,wave)
  }
