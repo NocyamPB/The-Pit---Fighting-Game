@@ -1,3 +1,7 @@
+THE PIT - 05.3 - DEFENSE AND IMPACT
+Read STATUS_05_3.txt for revised rules and local playtest routes.
+The earlier values and implementation notes below are historical.
+
 THE PIT - 05.2 - FIVE STATUS EFFECTS
 See STATUS_05_2.txt for current values, routes and playtest notes.
 This supersedes earlier status plans and finisher damage values below.

@@ -1,0 +1,71 @@
+THE PIT   /   05.3   /   DEFENSE AND IMPACT
+==========================================
+
+Playtest in local Versus. A = Attack, D = Defense, C = Control, P = Power.
+Ctrl+D shows cumulative actual Armor and Health loss on each recipient.
+HIT is direct damage. BLEED, FIRE, FLOOR and WALL are independent totals.
+They reset each round. A prevented hit adds zero. EFFECT APPLY shows the
+last eligible application chance. Resistance rolls use 0 through 999.
+
+WHAT TO TRY
+
+1. Use All-Rounder's A A against Heavy. Each connected Cutting Slash now
+   has a 70% chance of Bleeding against fresh Heavy. All-Rounder has 3
+   Defense, Heavy has 6. Each point independently resists 5% of eligible
+   applications. Watch for RESIST, white sparks and the short effort cue.
+   Test Dazed with Heavy A P and Burning with Heavy D P P.
+2. Finish Heavy D D twice. The shield shows two charges and +2 Defense
+   total. A punch consumes one charge without hurting Armor or Health.
+   Natural expiry or the last charge starts 60 frames of blinking with
+   +25 Resistance, then 60 frames without the bonus. Neither phase allows
+   a new shield. D D still cleanses Bleeding and Dazed and grants Armor.
+3. Try C against a shield. Control still takes hold. One charge covers
+   the grip damage and the matching release Stun. Then try Heavy D C C
+   against a shielded Heavy. Press C again after 20 frames of the hold.
+   The thrower flashes orange and displays amber chevrons until release.
+   The throw no longer grants Frenzy. Its direct damage passes through
+   Fortified with normal Armor and Resistance. One remaining charge
+   covers the ground impact and landing Stun. Prone still applies.
+4. Try Pushing Stance near a boundary and in open space. A standing
+   wall collision rebounds without causing Prone unless the victim is
+   Vulnerable or the move itself knocks down. Launch an airborne victim
+   toward the edge to test a wall hit followed by a separate floor hit.
+   A successful Prone save spins the fighter upright and skips the floor
+   damage. Head Throw bypasses that save.
+
+CURRENT RULES
+
+Defense is capped at 10 before Dazed and Vulnerable halve it independently,
+rounding down to zero. Constitution determines duration, without an opposed
+attribute or severity multiplier. Bleeding, Burning, Dazed, Prone and
+opponent-imposed Stamina drain roll separately. Stun, damage and Vulnerable
+skip the roll. Resisting grants half of one basis times Resentment, using
+the incoming effect's raw damage, prevented drain or 20 times its original
+duration in seconds. There is no Strategy reward for a Defense roll.
+
+Body of Steel adds a charge and renews five seconds on completion.
+Defense boosts take the highest value and never add. Fortified adds
+25 percentage points of Resistance during protection and the first 60
+frames after it ends, subject to the 75% cap. Ongoing damage does not
+consume charges. Running exposure still takes priority. Normal strikes
+and their negative effects spend a single charge. Unstoppable begins
+on the committed final input. The thrower can take damage and debuffs,
+but ignores Stun, Prone, knockback and grabs until releasing the victim.
+
+Knockback speed and duration each retain k = 1 - 0.045 x Defense.
+Distance and launch height retain k squared, or 30.25% at Defense 10.
+Horizontal impact is 1.5 x (speed - 2) squared above speed 2. One rebound
+per push. Floor impact is base + 0.25 x measured fall height. Base values
+are 5 for a generic aerial counter, 15 for Jump Kick or Head Throw, 10 for
+other knockdowns. Each Defense point cuts impact by 5% before Armor and
+Resistance. Frenzy increases incoming impact by 50%. No Chain damage
+is added to impacts. Actual losses generate normal Super and can KO.
+Impact Stun starts at one frame per modified point before Armor and
+Resistance. Constitution adjusts it. Restart the longer full duration
+when a live Stun overlaps an impact. A protected landing blocks both.
+
+Playtest assumptions
+The throw strike and the ground collision resolve at landing as distinct
+damage components. A single remaining shield charge covers the landing
+reaction, not the piercing strike. Previous checkpoint notes are history.
+Online sync and the feel of animation, rebound and sound need human review.
