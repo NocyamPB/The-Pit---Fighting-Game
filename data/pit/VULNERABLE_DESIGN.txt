@@ -1,9 +1,9 @@
-THE PIT - 04.4A VULNERABLE
-04.4A runtime. Effective Defense is exposed for the future status rolls.
+THE PIT - 04.4B VULNERABLE
+04.4B runtime. Effective Defense is exposed for the future status rolls.
 The orange broken shield appears below the Stamina icon slot.
 
 SOURCES
-Planned for 04.4B: running applies Vulnerable continuously. Stopping for any reason,
+Running applies Vulnerable continuously. Stopping for any reason,
 including Exhaustion, leaves 30 frames of exposure. Moves may specify
 other durations. Palm Attack (D-A-P) applies 120 frames after its reaction, on landing
 for knockdown. Reapplication cannot move a locked deadline.
@@ -62,3 +62,28 @@ Use PitDirectDamage for contact and set inherentStun when the reaction
 supplies its own Stun. Future periodic damage must use PitApplyDamage
 with target-aware mitigation, without reporting a negative deadline.
 CTRL+D diagnostics show VUL, remaining frames, lock tick and EXH hold.
+
+FORWARD RUN (04.4B)
+Tap forward twice within the native FF window (10 ticks). Hold the
+second press. Grounded human fighters start from idle or walk with
+control, positive Stamina and no Exhaustion or pending turn.
+State 100 uses 1.75 times the Speed-scaled forward walk. Each three
+simulation ticks cost 0.4 STA (8/s). Hitpause skips spend. No regen
+during running. The final partial payment stops at zero.
+Release, reverse, jump, crouch or use a legal combat action to stop.
+Refresh exposure through each stride and 30 subsequent frames.
+Depletion stops movement immediately and leaves 30 frames. A longer
+Palm window is preserved. No refresh can extend a consumed deadline.
+
+VISUALS
+At onset, F10 sprites c through i grow, crack and fade over 24 ticks.
+Screen position and posture determine the center every frame. The
+first broken frame at age 8 plays S 9743,3 on channel 8. Repeated
+strides never restart the cue. Continuous warm tint yields to hits,
+steel and initial Exhaustion. The original HUD shield stays visible.
+
+ISOLATED ENGINE TESTS
+Forward walk/run displacement 2.4/4.2 and 1.5/2.625. A 60-tick run
+spent 8 STA per fighter. Double Back stayed in walk. Tested release,
+back, A/D/C/P, jump, crouch, forced low STA, Exhaustion lockout and
+a separate 120-tick Vulnerable application.

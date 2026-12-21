@@ -32,12 +32,12 @@ function bolt(split,flash,opacity){
   }
 }
 // 04.4A: fractured heater shield, occupying the retired blue strip slot.
-function shield(x,y){
+function shield(x,y,broken=true){
   function inside(x,y){
     const radius=Math.abs(x-15.5)
     const split=y<11?19-Math.floor(y/2):y<16?14+Math.floor((y-11)/2):17-Math.floor((y-16)/2)
     return y>=2 && y<=28 && radius<=12 && y>=2+Math.floor(radius/3)
-      && radius<=Math.min(12,Math.floor((30-y)*.96)) && Math.abs(x-split)>1
+      && radius<=Math.min(12,Math.floor((30-y)*.96)) && (!broken || Math.abs(x-split)>1)
   }
   let rim=[[-1,0],[1,0],[0,-1],[0,1]]
   if(!inside(x,y))return rim.some(([i,j])=>inside(x+i,y+j))?0x391822ff:0
@@ -45,19 +45,35 @@ function shield(x,y){
   if(rim.some(([i,j])=>!inside(x+i*3,y+j*3)))return 0xffad36ff
   return y+x<28?0xff7925ff:0xbb3a14ff
 }
+// 04.4B translucent shield. Only the fractured silhouette repeats the HUD.
+function fracture(stage,alpha){
+ return (x,y)=>{
+   const shift=Math.max(0,stage-2)
+   const sx=x+(x<16?shift:-shift),sy=y-Math.floor(shift/2)
+   let c=shield(sx,sy,stage>=2)
+   if(stage===1 && c && Math.abs(x-(y<13?19-Math.floor(y/2):17-Math.floor((y-14)/2)))<=1)c=0xfff9ebff
+   if(stage>=3 && [[6,6],[26,9],[3,20],[28,18],[9,26],[23,25]].some(([u,v])=>{
+     const dx=x-u-Math.sign(u-16)*shift,dy=y-v-Math.sign(v-16)*shift
+     return (dx===0 && Math.abs(dy)<=1)||(dx===1&&dy===0)
+   }))c=0xffe3a0ff
+   return c?(c&0xffffff00)|alpha:0
+ }
+}
 const sprites={C:bolt(0,false,255),D:bolt(0,true,255),F:bolt(2,false,255),R:bolt(4,false,255),W:bolt(5,false,112),
  Z:(x,y)=>{let dx=x-5,dy=y-7,r=dx*dx+dy*dy
  return r<14||y<7&&Math.abs(dx)<=y/3?dx<0&&dy<=0?0xf2ffffff:0x77cef6ff:r<24?0x204065ff:0},
- a:shield,b:()=>0xbdfbffff}
+ a:shield,b:()=>0xbdfbffff,
+ c:fracture(0,115),d:fracture(0,182),e:fracture(1,204),
+ f:fracture(2,202),g:fracture(3,165),h:fracture(4,108),i:fracture(5,48)}
 // Keep original atlas offsets relative to the local data block.
 let path='data/pit/armor_bar.sff',s=fs.readFileSync(path),n=s.readUInt32LE(40),base=s.readUInt32LE(52)
-assert.equal(base,512+28*n);assert([30,38].includes(n))
+assert.equal(base,512+28*n);const total=30+Object.keys(sprites).length;assert([30,38,total].includes(n))
 let header=Buffer.from(s.subarray(0,512)),nodes=[s.subarray(512,512+30*28)]
 let last=512+29*28,off=s.readUInt32LE(last+16)+s.readUInt32LE(last+20),data=[s.subarray(base,base+off)]
 let used=new Set(Array.from({length:30},(_,i)=>s.readUInt16LE(514+28*i)))
 for(let [letter,pixel] of Object.entries(sprites)){
   let code=letter.charCodeAt(0);assert(!used.has(code))
-  if(n>30)assert.equal(s.readUInt16LE(514+28*(29+nodes.length)),code)
+  if(n>29+nodes.length)assert.equal(s.readUInt16LE(514+28*(29+nodes.length)),code)
   let d=letter==='Z'?12:letter==='b'?4:32
   let im=png(d,d,pixel),len=Buffer.alloc(4);len.writeUInt32LE(d*d*4)
   let node=Buffer.alloc(28)
@@ -65,8 +81,8 @@ for(let [letter,pixel] of Object.entries(sprites)){
   node[14]=12;node[15]=32;node.writeUInt32LE(off,16);node.writeUInt32LE(im.length+4,20)
   nodes.push(node);data.push(len,im);off+=im.length+4
 }
-base=512+38*28
-for(let [i,v] of [[40,38],[52,base],[56,off],[60,base+off]])header.writeUInt32LE(v,i)
+base=512+total*28
+for(let [i,v] of [[40,total],[52,base],[56,off],[60,base+off]])header.writeUInt32LE(v,i)
 fs.writeFileSync(path,Buffer.concat([header,...nodes,...data]))
 if(process.argv.includes('--preview'))fs.writeFileSync('bolt.png',png(800,160,(x,y)=>{
  let c=Object.values(sprites)[Math.floor(x/160)](Math.floor(x%160/5),Math.floor(y/5))
@@ -76,7 +92,7 @@ if(process.argv.includes('--preview'))fs.writeFileSync('bolt.png',png(800,160,(x
 
 // Mono PCM. Filtered noise shapes two breaths. Recovery uses rising partials.
 function cue(i){
- const sr=22050,N=Math.floor(sr*[.56,.74,.32][i]),wav=Buffer.alloc(44+2*N)
+ const sr=22050,N=Math.floor(sr*[.56,.74,.32,.38][i]),wav=Buffer.alloc(44+2*N)
  wav.write('RIFF');wav.writeUInt32LE(36+N*2,4);wav.write('WAVEfmt ',8)
  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22)
  wav.writeUInt32LE(sr,24);wav.writeUInt32LE(sr*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34)
@@ -91,6 +107,18 @@ function cue(i){
    let sample=i===2?.22*Math.sin(p*(530+255*t))+.09*Math.sin(p*1060):
      i===0?Math.exp(-3*u)*(1.6*(fast-slow)+.42*Math.sin(p*(275-180*t))):
      .36*(fast-slow)*(.55+.45*Math.cos(2*Math.PI*u))
+   // A sharp noise transient, then staggered inharmonic shard impacts.
+   if(i===3){
+     env=Math.min(1,t*2000)*Math.min(1,(1-u)*12)
+     sample=.68*(noise-slow)*Math.exp(-88*t)
+     for(let j=0;j<19;j++){
+       let dt=t-.001-j*j*.00064
+       if(dt<0)break
+       let freq=1450+(j*1753)%4163, phase=2*Math.PI*dt*freq
+       sample+=.145/(1+j*.10)*Math.exp(-dt*(21+j%5*7))*
+         (Math.sin(phase)+.39*Math.sin(phase*1.479))
+     }
+   }
    wav.writeInt16LE(Math.round(30000*env*Math.max(-1,Math.min(1,sample))),44+2*k)
  }
  return wav
@@ -102,18 +130,26 @@ for(let name of ['prototype','prototype_b']){
  for(let i=0;i<count;i++){
    assert(pos && pos+16<=b.length)
    if(b.readInt32LE(pos+8)===9743){
-     assert.equal(count-i,3);original=pos;count=i;break
+     assert([3,4].includes(count-i));original=pos;count=i;break
    }
    prev=pos;pos=b.readUInt32LE(pos)
  }
  const chunks=[b.subarray(0,original)]
- b.writeUInt32LE(count+3,16);b.writeUInt32LE(original,prev)
- for(let i=0;i<3;i++){
+ b.writeUInt32LE(count+4,16);b.writeUInt32LE(original,prev)
+ for(let i=0;i<4;i++){
    const wave=cue(i),h=Buffer.alloc(16)
-   original+=16+wave.length;h.writeUInt32LE(i===2?0:original)
+   original+=16+wave.length;h.writeUInt32LE(i===3?0:original)
    h.writeUInt32LE(wave.length,4);h.writeUInt32LE(9743,8);h.writeUInt32LE(i,12)
    chunks.push(h,wave)
  }
  fs.writeFileSync(file,Buffer.concat(chunks))
 }
 if(process.argv.includes('--preview'))fs.writeFileSync('shield.png',png(160,160,(x,y)=>shield(Math.floor(x/5),Math.floor(y/5))||0x263348ff))
+
+if(process.argv.includes('--preview')){
+ fs.writeFileSync('glass.wav',cue(3))
+ fs.writeFileSync('fracture.png',png(896,128,(x,y)=>{
+   let c=sprites['cdefghi'[x>>7]]((x%128)>>2,y>>2)
+   return c||0x263348ff
+ }))
+}
