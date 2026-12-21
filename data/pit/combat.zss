@@ -1658,13 +1658,46 @@ if $amount > 0 {
 
 # PIT 03.5 - target-based negative status duration. At the application
 # boundary compute round-half-up(base / rate(Con)), min 1 if positive.
-# Existing guaranteed effects use severity 1; future effect-specific
-# severity and Might/Defense rolls are intentionally not implemented.
+# Core Stun uses severity 1. Configured effects pass adjusted base frames.
 [Function PitStatusFrames(baseFrames, constitution) ret]
 let ret = 0;
 if $baseFrames > 0 {
     let pitRate = call PitAttributeRate($constitution);
     let ret = call PitScaledFrames($baseFrames, $pitRate, 1);
+}
+
+# 05.1 EFF-01. Core Stun, Prone and self-imposed exposure stay on
+# their own rules. Only a confirmed, configured move requests a roll.
+[Function PitEffectSeverityPct(rawChance) ret]
+let ret = max(25, 100 + min(0, $rawChance - 50) + max(0, $rawChance - 100));
+
+# The engine roll spans 0..999. Compare before scaling and round only once.
+[Function PitEffectFrames(baseFrames, chance, severityPct, constitution, roll) ret]
+let ret = 0;
+if $baseFrames > 0 && $roll < 10 * $chance {
+    let pitFrames = call PitStatusFrames($baseFrames * $severityPct / 100.0, $constitution);
+    let ret = $pitFrames;
+}
+
+[Function PitResolveEffect(sourceID, targetID, baseFrames, guaranteed) ret]
+let ret = 0;
+if $baseFrames > 0 && $sourceID != $targetID && playerIDExist($sourceID) && playerIDExist($targetID) && (playerID($targetID),alive) && roundState = 2 {
+    let pitDefense = call PitEffectiveDefense($targetID);
+    let pitCon = call PitEffectiveConstitution($targetID);
+    let pitRaw = 50 + 10 * ((playerID($sourceID),const(pit_might)) - $pitDefense);
+    let pitChance = cond($guaranteed, 100, min(100, max(0, $pitRaw)));
+    let pitSeverity = call PitEffectSeverityPct($pitRaw);
+    # Skip RNG for impossible and certain outcomes. No sampling in HUD or landing.
+    let pitRoll = -1;
+    if $pitChance > 0 && $pitChance < 100 {
+        let pitRoll = random;
+    }
+    let ret = call PitEffectFrames($baseFrames, $pitChance, $pitSeverity, $pitCon, max(0, $pitRoll));
+    mapSet{map: "pit_eff_raw"; value: $pitRaw; redirectID: $targetID}
+    mapSet{map: "pit_eff_chance"; value: $pitChance; redirectID: $targetID}
+    mapSet{map: "pit_eff_severity"; value: $pitSeverity; redirectID: $targetID}
+    mapSet{map: "pit_eff_roll"; value: $pitRoll; redirectID: $targetID}
+    mapSet{map: "pit_eff_frames"; value: $ret; redirectID: $targetID}
 }
 
 # PIT 04.0C: choose grounded reaction from recipient's CURRENT posture,
@@ -1789,6 +1822,11 @@ if (playerID($targetID),alive) {
     let pitProneHit = 0;
     let pitKB = 0;
     let pitStunBase = $baseStun;
+    # Snapshot Palm at contact before any new exposure, drain, or landing.
+    let pitPalmFrames = 0;
+    if $move = 7 {
+        let pitPalmFrames = call PitResolveEffect($sourceID, $targetID, 120, 1);
+    }
     if $move = 4 {
         let pitKB = 4;
         let pitProneHit = (playerID($sourceID),map(pit_combo_d_counter));
@@ -1852,11 +1890,11 @@ if (playerID($targetID),alive) {
         call PitStun($targetID, $pitStunBase);
     }
     # Palm grants exposure after its own reaction, including delayed landings.
-    if $move = 7 {
+    if $pitPalmFrames > 0 {
         if $pitProneHit && !(playerID($targetID),map(pit_prone)) {
-            mapSet{map: "pit_palm_pending"; value: 120; redirectID: $targetID}
+            mapSet{map: "pit_palm_pending"; value: $pitPalmFrames; redirectID: $targetID}
         } else {
-            call PitApplyVulnerable($targetID, 120);
+            call PitApplyVulnerable($targetID, $pitPalmFrames);
         }
     }
 }
@@ -2985,6 +3023,11 @@ if !isHelper && map(pit_core_version) = 1 && (roundState < 2 || !map(pit_resourc
     map(pit_vul_exhaust) := 0;
     map(pit_vul_lock) := -1;
     map(pit_palm_pending) := 0;
+    map(pit_eff_raw) := 0;
+    map(pit_eff_chance) := 0;
+    map(pit_eff_severity) := 0;
+    map(pit_eff_roll) := -1;
+    map(pit_eff_frames) := 0;
     map(pit_shield_visible) := 0;
     map(pit_shield_start) := -100;
     map(pit_shield_cracked) := 0;
@@ -3791,6 +3834,7 @@ if !isHelper && map(pit_core_version) = 1 {
     let pitDbgDef = call PitEffectiveDefense(ID);
     let pitDbgCon = call PitEffectiveConstitution(ID);
     let pitDbgVul = call PitVulnerable(ID);
+    appendToClipboard{text: "\nEFF RAW %v CHANCE %v SEV %v ROLL %v FRAMES %v"; params: map(pit_eff_raw), map(pit_eff_chance), map(pit_eff_severity), map(pit_eff_roll), map(pit_eff_frames)}
     appendToClipboard{text: "\nVUL %v REM %v LOCK %v EXH %v"; params: $pitDbgVul, max(0, map(pit_vul_until) - gameTime), map(pit_vul_lock), map(pit_vul_exhaust)}
     appendToClipboard{text: "\nATTR STR %v MGT %v BRU %v RES %v DEF %v"; params: const(pit_strength), const(pit_might), const(pit_brutality_pct), cond($pitDbgVul, 0, const(pit_resistance_pct)), $pitDbgDef}
     appendToClipboard{text: " | SPD %v AGI %v VIT %v CON %v | BL %v RNT %v STG %v"; params: const(pit_speed), const(pit_agility), const(pit_vitality), $pitDbgCon, const(pit_bloodlust_pct), const(pit_resentment_pct), const(pit_strategy_pct)}

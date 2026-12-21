@@ -1,11 +1,11 @@
-THE PIT - 04.4B VULNERABLE
-04.4B runtime. Effective Defense is exposed for the future status rolls.
+THE PIT - 05.1 VULNERABLE
+05.1 uses effective Defense and Constitution at Palm contact.
 The orange broken shield appears below the Stamina icon slot.
 
 SOURCES
 Running applies Vulnerable continuously. Stopping for any reason,
 including Exhaustion, leaves 30 frames of exposure. Moves may specify
-other durations. Palm Attack (D-A-P) applies 120 frames after its reaction, on landing
+other durations. Palm Attack (D-A-P) applies 120 base frames scaled by EFF-01 after its reaction, on landing
 for knockdown. Reapplication cannot move a locked deadline.
 
 WHILE VULNERABLE

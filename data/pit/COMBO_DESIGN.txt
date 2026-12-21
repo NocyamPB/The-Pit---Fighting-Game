@@ -1,3 +1,4 @@
+05.1 - Heavy STR 25. Palm now grants guaranteed EFF-01 Vulnerable (see README).
 03.8A.2: Strategy rewards active for blocks/counters, Prone entry, vulnerable
 damage, actual enemy stamina drains and actual Armor grants. See SUPER_DESIGN.
 No changes to combo inputs, damage, costs, timings or reactions.
@@ -156,15 +157,15 @@ HEAVY
 3 D D Body of Steel: validated; 18 finisher / up to 22 total; 50 base Armor,
   48f base timing, white flash, immune to knockback during its action,
   real direct D counter deals STR. All prior vulnerability rules unchanged.
-5 A P Pushing Stance: 150% STR (45), 30f base Stunned, speed 6 KB.
+5 A P Pushing Stance: 150% STR (37.5), 30f base Stunned, speed 6 KB.
   Direct counter: 78f base Stunned (48+30), Prone. Full cost 15.
-6 C P Sweep Kick: 150% STR (45), 30f normal/48f direct counter base
+6 C P Sweep Kick: 150% STR (37.5), 30f normal/48f direct counter base
   Stunned, low kick, speed 3 KB. Grip branch knocks Prone; drain STR
-  (30) if earlier C was a direct counter or current P directly counters.
+  (25) if earlier C was a direct counter or current P directly counters.
   C whiff can also branch (no guaranteed Prone). Full cost 17.
-D C C Head Throw: previously validated overhead throw, 30 raw, 30/90f
+D C C Head Throw: previously validated overhead throw, 25 raw, 30/90f
   Stunned on ground contact, Prone, unchanged 20f minimum fresh press.
-9 D P P Jump Kick: 250% STR (75), airborne advancing kick, speed 6 KB;
+9 D P P Jump Kick: 250% STR (62.5), airborne advancing kick, speed 6 KB;
   30f regular base Stunned. Either Power counter => Prone and +30f
   base Stunned. The last P is explicitly a true Power->Control counter (including
   pre-active interception); prior counter also qualifies. The final

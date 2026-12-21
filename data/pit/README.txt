@@ -1,3 +1,30 @@
+THE PIT - 05.1 - MIGHT, DEFENSE AND HEAVY STRENGTH
+Update data/pit/combat.zss and chars/prototype_b/kfm.const together
+on both peers. Older build notes below describe historical tuning.
+Heavy STR 25, BRU 300%. See CHAIN_DESIGN.txt for updated raw damage.
+All-Rounder STR stays 20. Running, core Stun and Prone are unchanged.
+
+EFF-01
+Only a move explicitly granting a timed effect calls PitResolveEffect
+on confirmed contact. A zero return means no effect. Calculate once,
+then carry the resolved duration through any delayed landing.
+Raw chance = 50 + 10 * (attacker Might - effective target Defense).
+Clamp to 0..100 for probability. Guaranteed applications use 100.
+Severity percent = max(25, 100 + min(0, raw - 50) + max(0, raw - 100)).
+Scale base frames by severity and divide by the current Constitution
+rate. Round half up once, minimum one on success. No reroll on landing.
+For intermediate chances the engine provides one random sample, 0..999.
+Success requires sample < 10 * chance. No roll at 0 or 100 percent.
+Debug EFF on the recipient shows raw and final chance, severity percent,
+roll (-1 if skipped) and resolved frames. Only Palm is configured today.
+Online synchronization of probabilistic effects still needs peer testing.
+
+PALM (D-A-P)
+Guaranteed on hit. 120 base frames against DEF 5, CON 5 at Might 5.
+Against fresh Heavy (DEF 9, CON 8) 60% severity gives 52 frames.
+Existing Vulnerable halves ratings before resolution. Active locked
+deadlines remain protected. No change to the 30-frame run exit.
+
 THE PIT - 04.2A MAIN - ADDITIVE BRUTALITY DAMAGE
 Prerequisite: 04.1C MAIN (designer reported locally working).
 Close Ikemen GO; back up; extract into root and merge data/.

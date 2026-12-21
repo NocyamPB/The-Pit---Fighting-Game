@@ -1,3 +1,4 @@
+05.1 - Heavy damage examples updated for STR 25. Raw values precede mitigation.
 THE PIT - 04.2A BRUTALITY DAMAGE / PREVENTION INTEGRATION
 Designer reported 04.1C working locally. Actual latest online status
 not separately confirmed. All prior Chain/HUD rules preserved.
@@ -11,7 +12,7 @@ E = 0, no enhancement in 04.2A. The existing guaranteed base minimum
 for malformed nonpositive Strength and non-damaging move exceptions
 are preserved. No cap or new balance tuning at this stage.
 Example A STR20 BRU200: each eligible N adds 4 raw points.
-Heavy STR30 BRU300: each eligible N adds 9 raw points.
+Heavy STR25 BRU300: each eligible N adds 7.5 raw points.
 A missed combo input component cannot generate bonus or refresh.
 A successful non-damaging defensive continuation still gains N but
 raw remains zero. Heavy Body of Steel direct Attack counter had
@@ -70,8 +71,8 @@ next applicable event or round reset. Head Throw RAW at commitment;
 actual OUT only on landing. No new event is logged on landing.
 
 EXPECTED RAW DAMAGE (unarmored, no Resistance unless noted)
-All-Rounder STR20 BRU200, Heavy STR30 BRU300:
-A basic =20/30, C basic=10/15, P basic=40/60. N0 even when live Chain.
+All-Rounder STR20 BRU200, Heavy STR25 BRU300:
+A basic =20/25, C basic=10/12.5, P basic=40/50. N0 even when live Chain.
 All-Rounder, starting Chain0:
 A+A (Cutting Slash): 20,25+4=29.
 D+C (Shoulder Bash): D0,20+4=24 if C contacts.
@@ -79,11 +80,11 @@ D+A+P (Palm): D0,20+4=24,60+8=68 if both hit.
 A+C+P (Uppercut):20,10+4=14,55+8=63.
 D+D Dash: successful Defense may grow Chain, but raw stays 0.
 Heavy, starting Chain0:
-A+P (Pushing):30,45+9=54.
-D+C+C (Head Throw):D0,15+9=24,30+18=48 on landing.
-C+P (Sweep):15,45+9=54.
-D+P+P (Jump Kick):D0,60+9=69,75+18=93.
-D+D Steel: D0, 30+9=39 on real Attack counter; on P block raw0.
+A+P (Pushing):25,37.5+7.5=45.
+D+C+C (Head Throw):D0,12.5+7.5=20,25+15=40 on landing.
+C+P (Sweep):12.5,37.5+7.5=45.
+D+P+P (Jump Kick):D0,50+7.5=57.5,62.5+15=77.5.
+D+D Steel: D0, 25+7.5=32.5 on real Attack counter; on P block raw0.
 These are per-contact raw budgets, not guaranteed combos, total HP
 loss while armored, or altered move frame data. A failed opener need
 not alter recognition of a valid continuation. Heavy vs Heavy has
@@ -95,7 +96,7 @@ cumulative life. Both slots and characters; optionally repeat in
 training with a passive partner. No user attribute edits required.
 [ ] 1 Game loads, HUD unchanged, new diagnostics visible.
 [ ] 2 With fresh round, A/C/P standalone hits remain 20/10/40 from
-      All-Rounder and 30/15/60 from Heavy. Standalone D raw0.
+      All-Rounder and 25/12.5/50 from Heavy. Standalone D raw0.
 [ ] 3 A+A clean All-Rounder hit sequence gives 20 and 29 raw (N0,N1);
       whiff first A, land recognized second A still 29 raw (N1).
 [ ] 4 A-C-P gives 20/14/63 raw with N0/1/2; HP same on unarmored
@@ -105,8 +106,8 @@ training with a passive partner. No user attribute edits required.
       C N3=22 and P N4=71. If expired expected N1/N2 instead.
 [ ] 6 A whiff does not change last RAW event or gain bonus; whiff
       with prior Chain does not refresh, and no damage on whiff.
-[ ] 7 Heavy A-P=30/54 raw, D-C-C=0/24/48 raw, C-P=15/54,
-      D-P-P=0/69/93 raw. Genuine Body of Steel D+D counter=39 raw;
+[ ] 7 Heavy A-P=25/45 raw, D-C-C=0/20/40 raw, C-P=12.5/45,
+      D-P-P=0/57.5/77.5 raw. Genuine Body of Steel D+D counter=32.5 raw;
       non-contact Armor grant alone no new raw/Chain; ordinary block0.
 [ ] 8 Other All-Rounder routes D-C=0/24, D-A-P=0/24/68; defensive
       Dash successful block/counter still zero raw. All 10 routes.
@@ -115,14 +116,14 @@ training with a passive partner. No user attribute edits required.
       earns continuation. A-C-P against fresh Heavy uses 97 Armor.
 [ ] 10 Overflow: with 10 Armor and 29 raw, Armor loss10, 19 raw
        remainder vs RES10 -> HP17. Without Armor, RES10 -> HP26.
-       Prone retains existing x1.25 Armor loss and RES0. Crouch hits,
+       Prone retains existing x1.25 Armor loss and ordinary RES. Crouch hits,
        air hits and ground pickup unscaled when standalone.
-[ ] 11 D/P block of Heavy A-P finisher N1: RAW45+9=54 on Heavy,
-       defense PREV54 PSTG27 (50%) and no HP/Armor damage on block.
+[ ] 11 D/P block of Heavy A-P finisher N1: RAW37.5+7.5=45 on Heavy,
+       defense PREV45 PSTG22.5 (50%) and no HP/Armor damage on block.
        Both prior Chains preserved unless independent interruption.
-       Block standalone Heavy P -> PREV60 PSTG30.
-[ ] 12 A defeats same Heavy Pushing finisher before contact: PREV45
-       PSTG22.5 only, Heavy earns no N or new RAW. Winner can earn
+       Block standalone Heavy P -> PREV50 PSTG25.
+[ ] 12 A defeats same Heavy Pushing finisher before contact: PREV37.5
+       PSTG18.75 only, Heavy earns no N or new RAW. Winner can earn
        its own N if valid continuation. C countering D still uses
        opponent STR for prevention, even Body of Steel.
 [ ] 13 Attack/Control neutral including both continuations: each
@@ -134,7 +135,7 @@ training with a passive partner. No user attribute edits required.
 [ ] 15 If action entry triggers exhaustion, N0 raw base on later hit.
        If final contact cost exhausts, committed bonus still applies
        once, live Chain resets. Exhausted successes remain unscaled.
-[ ] 16 Heavy Head Throw planned N2 raw48 at commitment, not on input
+[ ] 16 Heavy Head Throw planned N2 raw40 at commitment, not on input
        alone. On landing damage once even if source later loses Chain;
        no duplicate component or new snapshot at landing.
 [ ] 17 Check actual-loss Super: e.g. A N1 Slash 29 HP on A -> BL14.5,
@@ -150,7 +151,7 @@ training with a passive partner. No user attribute edits required.
        No desync; any DUP/BAD/MISS nonzero report reproduction + debug.
 
 BALANCE RISKS FOR 04.3 (not adjustments)
-Heavy receives +9/component vs +4 All-Rounder. Calculate and playtest
+Heavy receives +7.5/component vs +4 All-Rounder. Calculate and playtest
 pressure and stamina economics before changing caps. Long Chains can
 scale raw damage and actual-loss Super rapidly; defensive Strategy
 benefits from genuinely prevented successful blocked damage. Watch
