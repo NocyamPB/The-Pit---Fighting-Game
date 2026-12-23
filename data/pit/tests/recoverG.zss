@@ -1,0 +1,10 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=2 {posSet{x:cond(teamSide=1,-25,25)}}
+if $q=4 {call PitApplyProne((p2,ID),ID,0);}
+if $q<51 {if teamSide=1 {assertInput{flag:F}} else {assertInput{flag:D}}}
+if $q=65 {call PitApplyProne((p2,ID),ID,0);}
+if $q>65 && $q<108 {assertInput{flag:B}}
+if $q=130 {map(pit_stamina_current):=0;call PitExhaustionUpdate(ID);call PitApplyProne((p2,ID),ID,0);}
+if $q>130 && $q<168 {assertInput{flag:F}}
+if $q%5=0 {printToConsole{text:"PR q%v p%v s%v spent%v x%v grace%v";params:$q,teamSide,stateNo,map(pit_sta_total_spent),pos x,map(pit_regrapple_until)-gameTime}}

@@ -1,0 +1,6 @@
+map(qa) := map(qa)+1;
+let q=map(qa);
+if $q=5 {call PitApplyVulnerable(ID,150);call PitStun(ID,12);}
+let left = map(pit_stunned_until)-gameTime;
+if $left=4 {if teamSide=1 {assertInput{flag:a}} else {assertInput{flag:U}}}
+if $q=6 || $left<=6 && $left>=-5 {printToConsole{text:"Q %v p%v s%v left%v buff%v stg%v";params:$q,teamSide,stateNo,$left,map(pit_buffer),map(pit_super_stg_last_units)}}

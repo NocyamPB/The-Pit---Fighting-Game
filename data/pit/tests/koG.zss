@@ -1,0 +1,5 @@
+map(qa):=map(qa)+1;
+if map(qa)=3 {lifeSet{value:1} map(pit_armor_current):=0;}
+if map(qa)=6 && teamSide=1 {call PitPeriodic((p2,ID),ID,10,2);}
+if map(qa)=6 && teamSide=2 {call PitRawHit(ID,(p2,ID),2000);call PitRawHit((p2,ID),ID,2000);}
+if map(qa)>=5 && map(qa)<=10 {printToConsole{text:"KO q%v p%v hp%v other%v due%v";params:map(qa),teamSide,life,(p2,life),map(pit_ko_due)}}

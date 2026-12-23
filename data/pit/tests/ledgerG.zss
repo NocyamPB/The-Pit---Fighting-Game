@@ -1,0 +1,55 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+let dst=(p2,ID);
+if teamSide=1 {
+ if $q=4 {
+    map(pit_evt_pending_cont):=1;
+    map(pit_sta_pending):=1;
+    call PitStaminaFlush(ID);
+    map(pit_hit_weight):=100;
+    map(pit_total_weight):=400;
+    map(pit_rage):=20;
+    call PitEventSuccess(ID,$dst,1);
+    call PitStaminaSettle(ID);
+    call PitStaminaSettle(ID);
+    let next = call PitFollowupRaw(ID,map(pit_sta_actions),300,400,0);
+    printToConsole{text:"LOCK base%v bonus%v next%v chain%v spent%v";params:map(pit_evt_raw_base),map(pit_evt_raw_bonus),$next,map(pit_chain_count),map(pit_sta_total_spent)}
+    map(pit_rage):=0;
+    call PitStun(ID,5);
+    let cancelled=call PitFollowupRaw(ID,map(pit_sta_actions),300,400,0);
+    printToConsole{text:"STOP %v";params:$cancelled}
+ }
+ if $q=25 {
+    map(pit_super_units):=0;
+    map(pit_super_bl_units):=0;
+    map(pit_super_stg_units):=0;
+    mapSet{map:"pit_armor_current";value:30;redirectID:$dst}
+    call PitApplyDamage(ID,$dst,1000,0);
+    call PitPeriodic(ID,$dst,5,2);
+    call PitApplyDamage(ID,$dst,0,20);
+    printToConsole{text:"BL %v STG %v HP %v ARM %v";params:map(pit_super_bl_units),map(pit_super_stg_units),(p2,life),(p2,map(pit_armor_current))}
+ }
+ if $q=35 {
+    call PitApplyVulnerable(ID,100);
+    call PitGrantFort(240,2,2);
+    printToConsole{text:"FORT %v V %v";params:map(pit_charges),map(pit_vul_until)}
+    call PitAbsorb(ID,1000,0);
+ }
+ if $q=94 || $q=96 || $q=154 || $q=156 {
+    call PitGrantFort(240,1,2);
+    let res=call PitResistance(ID,0);
+    printToConsole{text:"LOCKOUT %v c%v r%v";params:map(pit_lockout),map(pit_charges),$res}
+ }
+ if $q=45 {
+    map(pit_rear_tick):=gameTime;
+    call PitDisplacement($dst,ID);
+    let def=call PitEffectiveDefense(ID);
+    printToConsole{text:"REAR %v k%v";params:$def,map(pit_k)}
+ }
+ if $q=65 {
+    call PitSnapshot(ID,1);
+    let def=call PitEffectiveDefense(ID);
+    let res=call PitResisted(ID,30,-1);
+    printToConsole{text:"UNBLOCK def%v roll%v";params:$def,map(pit_eff_roll)}
+ }
+}

@@ -1,0 +1,20 @@
+map(qa) := map(qa) + 1;
+let q = map(qa);
+if $q=3 { posSet{x: cond(teamSide=1,-18,18)} }
+
+if teamSide = 1 {
+if $q=8 || $q=20 || $q=40 || $q=52 {assertInput{flag: b}}
+}
+if teamSide = 2 {
+if $q=107 {assertInput{flag: a}}
+}
+if map(qstate) != stateNo || map(qm) != map(pit_combo_move) || life != map(qhp) || map(qc) != map(pit_charges) || map(qp) != map(pit_prone) || map(qcr) != map(pit_crushes) || map(qb) != (map(pit_ball) > 0) {
+    printToConsole{text:"%v/%v s%v m%v hp%v a%v c%v sta%v n%v v%v da%v p%v fire%v x%v ball%v"; params:$q,teamSide,stateNo,map(pit_combo_move),life,map(pit_armor_current),map(pit_charges),floor(map(pit_stamina_current)),map(pit_chain_count),map(pit_vul_until)-gameTime,map(pit_daze),map(pit_prone),map(pit_fire),floor(pos x),map(pit_ball)}
+    map(qstate) := stateNo;
+    map(qm) := map(pit_combo_move);
+    map(qhp) := life;
+    map(qc) := map(pit_charges);
+    map(qp) := map(pit_prone);
+    map(qcr) := map(pit_crushes);
+    map(qb) := map(pit_ball) > 0;
+}

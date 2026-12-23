@@ -1,3 +1,7 @@
+THE PIT - 05.6G - COMBAT AND RECOVERY
+See ../../Playtest.md for current controls, combat rules and regression tests.
+Earlier checkpoints below and in COMBO_DESIGN.txt are historical.
+
 THE PIT - 05.3 - DEFENSE AND IMPACT
 Read STATUS_05_3.txt for revised rules and local playtest routes.
 The earlier values and implementation notes below are historical.

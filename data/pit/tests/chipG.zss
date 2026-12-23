@@ -1,0 +1,8 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=3 {posSet{x:cond(teamSide=1,-18,18)}}
+if $q=6 && teamSide=2 {assertInput{flag:b}}
+if $q=8 && teamSide=1 {assertInput{flag:a}}
+if $q=10 && teamSide=1 {map(pit_chip):=50;}
+if $q=12 && teamSide=2 {map(pit_chain_count):=3;map(pit_chain_remaining):=80;}
+if  $q<40 {printToConsole{text:"CP q%v p%v s%v hp%v wins%v chain%v chip%v phase%v other%v rel%v geo%v c%v";params:$q,teamSide,stateNo,life,map(pit_counter_wins),map(pit_chain_count),map(pit_chip),map(pit_phase),map(pit_probe_other_phase),map(pit_probe_relation),map(pit_probe_geometry),map(pit_charges)}}

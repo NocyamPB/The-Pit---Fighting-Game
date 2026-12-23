@@ -1,0 +1,7 @@
+map(qa) := map(qa)+1;
+let q=map(qa);
+if $q=3 && teamSide=1 {call PitApplyProne((p2,ID),ID,0);}
+if teamSide=1 && $q<50 {assertInput{flag:F}}
+if $q=2 && teamSide=2 {map(pit_stamina_current):=0;call PitExhaustionUpdate(ID);}
+if $q=8 && teamSide=2 {assertInput{flag:U}}
+if $q%10=0 || $q=3 || $q=9 {printToConsole{text:"G %v p%v s%v x%v sta%v rest%v jump%v grace%v";params:$q,teamSide,stateNo,pos x,map(pit_stamina_current),map(pit_rest),map(pit_jump_spent),map(pit_regrapple_until)-gameTime}}

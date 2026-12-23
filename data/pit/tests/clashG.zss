@@ -1,0 +1,7 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=2 {posSet{x:cond(teamSide=1,-20,20)}}
+if $q=7 {assertInput{flag:y}}
+if $q=90 {posSet{x:cond(teamSide=1,-20,20)}}
+if $q=95 {assertInput{flag:x}}
+if $q%10=0 {printToConsole{text:"CL q%v p%v s%v x%v v%v clashes%v";params:$q,teamSide,stateNo,pos x,map(pit_knockback_speed),map(pit_clash_count)}}
