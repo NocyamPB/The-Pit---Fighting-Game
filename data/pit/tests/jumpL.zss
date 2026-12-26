@@ -1,0 +1,4 @@
+map(qa):=map(qa)+1;
+if map(qa)=8 || map(qa)=28 {assertInput{flag:U}}
+if teamSide=1 && stateNo=52 && time=6 && !ctrl && stateType=C && gameTime>=map(pit_stunned_until) {printToConsole{text:"high recovery"}}
+if teamSide=2 && map(qa)=90 && map(pit_air_peak)>0 && map(pit_air_peak)<(p2,map(pit_air_peak)) {printToConsole{text:"shorter"}}

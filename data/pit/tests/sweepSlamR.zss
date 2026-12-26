@@ -1,0 +1,19 @@
+# Only the actual inputs and initial spacing are scripted. Never reposition after the grip.
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=3 {posSet{x:cond(teamSide=1,-18,18)}}
+if teamSide=1 {
+    if $q=8 {assertInput{flag:x}}
+    let kick=35;
+    if $q=$kick || $q=$kick+32 {assertInput{flag:y}}
+    if $q=$kick {printToConsole{text:"start%v";params:floor(p2dist x+0.5)}}
+    if stateNo=240 && map(pit_combo_move)=6 && time<=16 {
+        if p2dist x>47.2 && p2dist x<57.8 {map(eased):=1;}
+        if time=15 {printToConsole{text:"gap%v eased%v";params:floor(p2dist x+0.5),map(eased)}}
+    }
+    if map(pit_slam_left)>0 && !map(recorded) {
+        map(recorded):=1;
+        printToConsole{text:"wave prone%v distance%v";params:(p2,map(pit_prone)),floor(abs((p2,pos x)+cameraPos x-map(pit_slam_x))+0.5)}
+    }
+    if $q=$kick+85 {printToConsole{text:"connected%v";params:map(pit_slam_hit)}}
+}

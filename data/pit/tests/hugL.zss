@@ -1,0 +1,15 @@
+map(qa) := map(qa) + 1;
+let q = map(qa);
+if $q=3 { posSet{x: cond(teamSide=1,-18,18)} }
+
+if teamSide = 1 {
+if $q=8 {assertInput{flag: a}}
+if $q=27 || $q=66 {assertInput{flag: x}}
+}
+# Push
+if teamSide=1 {
+ if map(pit_crushes)>map(last) {map(last):=map(pit_crushes); printToConsole{text:"crush%v";params:map(last)}}
+ if stateNo=9813 && time=1 {printToConsole{text:"escaped %v";params:map(pit_contest)}}
+ if stateNo=9812 && map(pit_stamina_current)<=0 {printToConsole{text:"released"}}
+}
+if teamSide=2 && stateNo=9813 && time=1 && map(pit_vul_until)-gameTime>235 {printToConsole{text:"paused"}}

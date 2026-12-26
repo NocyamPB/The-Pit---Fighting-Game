@@ -1,0 +1,9 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=3 {posSet{x:cond(teamSide=1,-37,37)}}
+if teamSide=1 {
+ if $q=8 || $q=28 {assertInput{flag:U}}
+ if $q>=8 && $q<49 {assertInput{flag:F}}
+ if $q=70 && pos x>(p2,pos x) && map(pit_air_peak)>=98 {printToConsole{text:"cleared"}}
+ if $q%5=0 && $q<86 {printToConsole{text:"q%v s%v y%v x%v other%v max%v";params:$q,stateNo,pos y,pos x,(p2,pos x),map(pit_air_peak)}}
+}

@@ -1,0 +1,9 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=3 {posSet{x:cond(teamSide=1,-65,65)}}
+if teamSide=1 {
+ if $q=8 {assertInput{flag:x}}
+ if $q=12 || $q=26 || $q=34 {assertInput{flag:y}}
+ if $q=29 && stateNo=800 && !map(pit_combo_move) {printToConsole{text:"rejected"}}
+ if $q=38 && map(pit_combo_move)=6 {printToConsole{text:"allowed"}}
+}

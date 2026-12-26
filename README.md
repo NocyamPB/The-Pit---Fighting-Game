@@ -1,3 +1,17 @@
+# Dream Affinity — The Pit
+
+**Step 5 complete · 05.6R · 25 December 2026**
+
+Launch **Play Versus.cmd** on Windows to play All-Rounder against Heavy. Open **Ikemen_GO.exe** for the menu. Use the entire checkout, including the stage files and scripts, to reproduce this release.
+
+- [Player guide, controls and move lists](Playtest.md)
+- [Combat Rules v1.7](docs/rules.md)
+- [Development Handover r9 and proposed Step 6](docs/hand.md)
+
+The designer approved 05.6R in local play. All 73 automated scenarios passed on the canonical checkout. Matching-build online validation is still open. Run `node data/pit/tests/check.cjs` on Windows with Node 22.15 or later for the regression suite.
+
+## Engine documentation
+
 
 <p align="center">
   <a href="https://ikemen-engine.github.io/">

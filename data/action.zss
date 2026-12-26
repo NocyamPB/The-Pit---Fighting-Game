@@ -38,7 +38,7 @@ ignoreHitPause if !const(Default.Enable.Action) || isHelper || teamSide = 0 {
 	}
 	# Danger
 	let ret = call IkSys_Danger();
-	if $ret {
+	if $ret && !map(pit_core_version) {
 		lifebarAction{spr: const(MsgDanger), 0; timeMul: 2; top: 1}
 	}
 	# Dizzy

@@ -1,0 +1,10 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=3 {posSet{x:cond(teamSide=1,-48,48)}}
+if teamSide=1 {
+    if $q=8 {assertInput{flag:a}}
+    if $q=27 {assertInput{flag:x}}
+    if $q=42 {printToConsole{text:"quick state%v other%v";params:stateNo,p2StateNo}}
+}
+if $q=30 {posSet{x:cond(teamSide=1,-35,35)}}
+# Crouch

@@ -1,0 +1,11 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=3 {posSet{x:cond(teamSide=1,-67,67)}}
+if teamSide=1 {
+ if $q=8 {assertInput{flag:b}}
+ if $q=18 {assertInput{flag:a}}
+ if $q=35 {assertInput{flag:y}}
+}
+if teamSide=2 && $q=32 {assertInput{flag:y}}
+if $q=43 {posSet{x:cond(teamSide=1,-17,17)}}
+if $q>=43 && $q<68 {printToConsole{text:"q%v p%v s%v t%v m%v phase%v hp%v";params:$q,teamSide,stateNo,time,map(pit_combo_move),map(pit_phase),life}}

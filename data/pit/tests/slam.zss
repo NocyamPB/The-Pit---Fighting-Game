@@ -1,0 +1,12 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=3 {posSet{x:cond(teamSide=1,-18,18)}}
+if teamSide=1 {
+ if $q=8 {assertInput{flag:x}}
+ if $q=48 || $q=80 {assertInput{flag:y}}
+}
+# Setup at wave release
+if teamSide=1 && $q=124 {printToConsole{text:"wave hit%v base%v bonus%v";params:map(pit_slam_hit),map(pit_evt_raw_base),map(pit_evt_raw_bonus)}}
+if stateNo=9760 && time=1 && map(pit_slam_lift)>0 {printToConsole{text:"launch%v stun%v flat%v";params:map(pit_slam_lift),map(pit_stunned_last_base),map(pit_slam_flat)}}
+if teamSide=2 && $q=124 && map(pit_fort_hit)>=gameTime-20 && !map(pit_slam_lift) {printToConsole{text:"absorbed hp%v";params:life}}
+if $q=141 && map(pit_slam_lift)>0 {printToConsole{text:"landed prone%v";params:map(pit_prone)}}

@@ -1,5 +1,6 @@
 map(qa):=map(qa)+1;
 let q=map(qa);
+if stateNo=9830 && time=30 {printToConsole{text:"roll %v complete at 30";params:map(pit_escape_dir)}}
 if $q=2 {posSet{x:cond(teamSide=1,-25,25)}}
 if $q=4 {call PitApplyProne((p2,ID),ID,0);}
 if $q<51 {if teamSide=1 {assertInput{flag:F}} else {assertInput{flag:D}}}

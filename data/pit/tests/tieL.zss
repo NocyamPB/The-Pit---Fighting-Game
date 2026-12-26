@@ -1,0 +1,7 @@
+if map(qr)!=roundNo {map(qr):=roundNo;map(qa):=0;} map(qa):=map(qa)+1;
+if map(qa)=2 && teamSide=1 {
+printToConsole{text:"r%v d%v p%v t%v";params:roundNo,decisiveRound,(p2,decisiveRound),timeRemaining}
+
+}
+if map(qa)=6 && teamSide=1 {printToConsole{text:"new%v";params:timeRemaining}}
+if map(qa)=35 && teamSide=cond(roundNo=2,1,2) {lifeSet{value:0}}

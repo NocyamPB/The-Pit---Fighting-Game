@@ -167,7 +167,7 @@ function pack(s){
 }
 // Short filtered-noise transients layered with irregular coal crackles and a low air rush.
 function wave(k){
- let rate=44100,n=floor(rate*[.24,.54,.38,.84,.31,.42,.26,.36,.4,.32,.73,.91][k]),b=Buffer.alloc(44+2*n)
+ let rate=44100,n=floor(rate*[.24,.54,.38,.84,.31,.42,.26,.36,.4,.32,.73,.91,.5][k]),b=Buffer.alloc(44+2*n)
  b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16)
  b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(n*2,40)
  let low=0,band=0,mid=0,pop=0,fr=0,phase=0
@@ -192,11 +192,19 @@ function wave(k){
     a=(low*.65+mid*.24+(noise-band)*.09+noise*pop*.84)*min(1,t*13,(1-t)*12)
   }
   if(k===7)a=(sin(s*3840)*.29+sin(s*7490)*.2+mid)*env
+  if(k===12){
+   // Two cloth swishes and muted floor contacts timed to the two rotations.
+   const pulse=(at,width)=>exp(-(((s-at)/width)**2))
+   const brush=pulse(.091,.064)+.92*pulse(.324,.067)
+   const contact=pulse(.151,.031)+1.12*pulse(.404,.039)
+   const fabric=(band-mid)*.8+(mid-low)*1.4+low*2.5
+   a=(fabric*brush+contact*(mid*.9+.37*sin(2*PI*s*(119-54.6*s))))*min(1,s*110,(.5-s)*75)
+  }
   b.writeInt16LE(round(Math.tanh(a)*25000),44+2*i)
  }
  return b
 }
-let sounds=Array.from({length:12},(_,i)=>wave(i))
+let sounds=Array.from({length:13},(_,i)=>wave(i))
 function snd(input){
  let s=Buffer.from(input),parts=[s],off=s.readUInt32LE(20),len=s.length
  while(s.readUInt32LE(off))off=s.readUInt32LE(off)
@@ -208,7 +216,7 @@ function snd(input){
 function pose(id,s,x=0,y=0,flip='',attack=''){
  air.push('[Begin Action '+id+']\n'+(attack?'Clsn1: 1\n Clsn1[0] = '+attack+'\n':'')+'Clsn2: 1\n Clsn2[0] = '+(id===11123||id===11124?'-22,-21,26,0':'-16,-93,19,0')+'\n'+s.replace('.',',')+','+x+','+y+',-1'+(flip?','+flip:''))
 }
-pose(11100,'210.0');pose(11101,'200.0');pose(11102,'200.1');pose(11103,'200.2',0,0,'','4,-79,61,-29')
+pose(11100,'210.0');pose(11101,'200.0');pose(11102,'200.1');pose(11103,'200.2',0,0,'','16,-80,61,-71')
 pose(11104,'200.2');pose(11105,'200.1');pose(11106,'1100.3',-2);pose(11107,'1100.2',-2);pose(11108,'200.0')
 pose(11110,'800.1',-14);pose(11111,'800.2',-17);pose(11112,'800.3',-19);pose(11113,'800.4',-11)
 pose(11114,'5010.0');pose(11115,'5010.10');pose(11116,'5010.20');pose(11117,'210.0');pose(11118,'120.1')
@@ -280,8 +288,15 @@ for(let j=0;j<=36;j++){
  centerPose(11750+j,v,56-36*t*t)
  let b=t<.20?'5070.0':t<.52?'5070.10':t<.94?'5070.20':'5040.0'
  centerPose(11800+j,b,57-37*t*t,b==='5040.0')
- let h=t<.43?'5070.10':t<.94?'5070.20':'5040.0'
- centerPose(11850+j,h,26-6*t*t,h==='5040.0')
+ // Preserve Head Throw's forward flight as a separate sequence.
+ let thrown=t<.43?'5070.10':t<.94?'5070.20':'5040.0'
+ centerPose(11850+j,thrown,26-6*t*t,thrown==='5040.0')
+ // Prone bounces keep the head on its original side and the back toward the floor.
+ let h=t<.12 || t>.9?'5040.10':t<.30 || t>.74?'5040.0':'5030.20'
+ for(let flip=0;flip<2;flip++){
+  const a=indexed(source,...h.split('.').map(Number))
+  cel(12300+j+flip*50,h,0,a.y-a.h+1,!!flip)
+ }
 }
 // The tuck is based on actual jump sprites, with no renderer spin or radial translation.
 for(let j=0;j<=12;j++){
@@ -302,7 +317,7 @@ for(let j=0;j<=8;j++)cel(11400+j,'200.2',0,0,false,a=>{
   p[v*a.w+u]=a.p[y*a.w+x]
  }
  return {...a,p}
-},j===0?'4,-79,61,-29':null)
+},j===0?'16,-80,61,-71':null)
 for(let j=0;j<4;j++){
  cel(11420+j,'800.3',-15,0,false,a=>{
   let h=a.h-j*2,p=Array(a.w*h).fill(0)
@@ -328,20 +343,86 @@ for(let n=-10;n<=10;n++)for(let flip=0;flip<2;flip++){
  cel(11510+n+flip*25,'5040.0',4*n,0,!!flip)
  cel(11560+n+flip*25,'5040.10',4*n,0,!!flip)
 }
-if(process.argv.includes('--rules')){
- for (const [id,colors,dy] of [[9832,palette('8342db bc79ff f0cbff'),-4],[9833,palette('9e1438 ee2346 ff978e'),-13]]){
-  anim(id,42,32,1,1,(f,n,dot,line)=>{
-   line(-17,-dy,11,dy,colors[0])
-   line(-10,1-dy,12,dy,colors[1])
-   line(1,1,14,dy,colors[2])
-  })
- }
+// Heavy drops from an overhead windup onto his knuckles.
+for (const [i,f] of [1,3,5,2,0,0,1].entries()){
+ if(i!==4) cel(10181+i,'1400.'+f,0,0)
+ else cel(10185,'1400.0',0,0,false,a=>{
+  const {w,h,x,y}=a,p=a.p.slice()
+  const set=(X,Y,c)=>{p[(Y+y)*w+X+x]=c}
+  // Restore the trouser leg behind the old cuff.
+  for(let Y=-21;Y<=-14;Y++)for(let X=16;X<=28;X++)set(X,Y,X>26?0:X===26?19:X>20?16:17)
+  // Draw the descending forearm in the fighter's palette.
+  for(let Y=-36;Y<=-8;Y++){
+   const cx=Math.round(5+(Y+36)*.2),r=Y<-18?7:6
+   for(let d=-r;d<=r;d++)set(cx+d,Y,Math.abs(d)===r?19:d<-r+3?18:d>2?16:17)
+  }
+  for(let Y=-8;Y<=-2;Y++)for(let X=5;X<=17;X++){
+   const c=a.p[(Y+y-13)*w+x+X+12]
+   if(c>=26)set(X,Y,c)
+  }
+  for(let X=6;X<=16;X++){set(X,-2,28);set(X,-1,30)}
+  return {...a,p}
+ })
 }
+// The leading edge carries the hit. The ripples behind it are visual only.
+for(let n=0;n<6;n++)anim(12100+n,38,30,1,1,(f,count,dot,line)=>{
+ const colors=palette('631e39 b32f46 f25b47 ffaf6e ffe9bb')
+ for(let i=0;i<3;i++){
+  const x=-i*9,top=-[14,9,5][i]-((n+2*i)%4)
+  for(let k=0;k<9;k++)line(x-k,0,x-k+4,Math.round(top*(1-k/10)),colors[k<2?4:k<4?3:k<6?2:1])
+  line(x-8,0,x-1,0,colors[4])
+  const dx=x-2-(n+2*i)%5,dy=top-2-(n*3+i)%7
+  line(dx,dy,dx-1,dy+1,colors[3])
+ }
+},30,29)
+// The input badges stay upright when the fighters swap sides.
+const ink=0x13162bff,white=0xf4fcffff
+function glyph(rows,x,y,dot,col){
+ rows.forEach((row,j)=>[...row].forEach((v,i)=>{if(v!='.')dot(x+i,y+j,col)}))
+}
+for(let value=0;value<=24;value++)anim(12200+value,110,19,1,1,(f,n,dot,line,oval)=>{
+ for(let y=-5;y<=5;y++)line(-38,y,38,y,abs(y)===5?ink:abs(y)===4?iron[2]:0x482439ff)
+ for(let i=0;i<24;i++)for(let y=-2;y<=2;y++){
+  let x=-35+i*3
+  line(x,y,x+1,y,i<value?frost[y<0?3:1]:i%4===0?0x915364ff:0x713951ff)
+ }
+ for(let side of [-1,1]){
+  let x=46*side
+  oval(x,0,8,8,ink);oval(x,0,7,7,side<0?0xe98649ff:0x85daffff);oval(x,0,6,6,ink)
+  glyph(side<0?['.####','##...','##...','##...','##...','##...','.####']:['####.','##..#','##..#','####.','##...','##...','##...'],x-2,-3,dot,white)
+ }
+})
+// Each symbol and the label share a single outline and fade curve.
+const icons=[
+ ['...##..','..##...','.##....','######.','...##..','..##...','.##....'],
+ ['...#...','...#...','..###..','.#####.','#######','.#####.','..###..'],
+ ['...#...','...##..','.#.##..','######.','#######','###.###','.#####.'],
+ ['...#...','.#####.','..###..','.#####.','.#...#.','.......','...#...'],
+ ['.#.....','###....','.#..##.','...#..#','..####.','.......','#######']]
+const letters={R:['####.','#...#','#...#','####.','#.#..','#..#.','#...#'],E:['#####','#....','#....','####.','#....','#....','#####'],S:['.####','#....','#....','.###.','....#','....#','####.'],I:['###','.#.','.#.','.#.','.#.','.#.','###'],T:['#####','..#..','..#..','..#..','..#..','..#..','..#..']}
+icons.forEach((icon,i)=>anim(12230+i,50,12,1,1,(f,n,dot)=>{
+ for(const [dx,dy] of [[0,1],[0,-1],[-1,0],[1,0],[0,0]]){
+  let x=-21+dx,c=dx||dy?ink:white
+  glyph(icon,x,-3+dy,dot,c);x+=10
+  for(let l of 'RESIST'){glyph(letters[l],x,-3+dy,dot,c);x+=letters[l][0].length+1}
+ }
+}))
+// Expanding, low shock ring.
+anim(12240,192,34,15,1,(f,n,dot,line)=>{
+ let r=min(90,6*(f+1))
+ for(let i=0;i<200;i++){
+  let a=i*PI/100,x=cos(a)*r,y=sin(a)*r*.15
+  if(i%15>f/2)line(x,y,x,y+1,i%13<4?0xff984aff:0xffe5adff)
+ }
+})
+if(process.argv.includes('--rules')) require('./property-lights.cjs')({frames,air,indexed,source,original:fs.readFileSync(path.join(root,'chars/prototype/kfm.air'),'utf8')})
 for(let fighter of ['prototype','prototype_b']){
  const name='chars/'+fighter+'/kfm.',read=ext=>fs.readFileSync(path.join(root,name+ext))
  fs.writeFileSync(name+'sff',pack(read('sff')))
  fs.writeFileSync(name+'snd',snd(read('snd')))
  const recovery=process.argv.includes('--rules') && fighter==='prototype'?fs.readFileSync(path.join(__dirname,'recovery.air.txt'),'utf8'):''
- fs.writeFileSync(name+'air',read('air').toString().trimEnd()+'\n\n; Dev 5.6D native effects and poses\n'+air.join('\n\n')+'\n'+recovery)
+ // Standing Control uses native and rate-scaled animations. Leave crouched and special boxes alone.
+ const baseAir=read('air').toString().trimEnd().replace(/(\[Begin Action (?:800|9232)\](?:(?!\[Begin Action)[^])*?Clsn1\[0\]\s*=\s*8,\s*-81,\s*)44(?=,\s*0)/gi,(_,prefix)=>prefix+'50')
+ fs.writeFileSync(name+'air',baseAir+'\n\n; Dev 5.6D native effects and poses\n'+air.join('\n\n')+'\n'+recovery)
 }
 console.log(frames.length,'native sprite frames and',sounds.length,'sound cues per fighter')

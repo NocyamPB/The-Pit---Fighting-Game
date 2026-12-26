@@ -4,6 +4,7 @@
 
 ;--------------------------------------------------------
 [Info]
+ikemenversion = 1.0
  ;Name of the stage.
 name = "Training Room"
 displayname = "Training Room" ;Name to display
@@ -30,7 +31,7 @@ boundright = 125
  ;Low should usually be 0.
  ;If omitted, defaults to -25 and 0 respectively
  ;***
-boundhigh = -25
+boundhigh = -110
 boundlow = 0
 
  ;This is how much the camera will move vertically towards the
@@ -39,17 +40,24 @@ boundlow = 0
  ;follow the highest player.
  ;Typically .2 for normal-sized backgrounds. You may need to pull this
  ;value up for taller backgrounds.
-verticalfollow = .2
+
 
  ;Minimum vertical distance the highest player has to be from the floor,
  ;before the camera starts to move up to follow him. For extremely
  ;tall stages, a floor tension of about 20-30 coupled with a
  ;vertical-follow of .8 allows the camera to follow the action.
-floortension = 0
+
 
  ;Horizontal distance player is from edge before camera starts to move
  ;left or right. Typically 50 or 60.
-tension = 50
+tension = 55
+autocenter = 0
+autozoom = 0
+startzoom = 0.83
+zoomin = 0.83
+zoomout = 0.56
+verticalfollow = 0.10
+floortension = 69
 
  ;Number of pixels beyond the top and bottom of the screen that may
  ;be drawn.  Overdraw specifies the how much can be seen during an
@@ -90,8 +98,8 @@ rightbound =  1000 ;Right bound
 [Bound]
  ;Distance from left/right edge of screen that player can move to
  ;Typically 15
-screenleft = 15    ;Dist from left of screen that player can move to
-screenright = 15   ;Right edge
+screenleft = 25    ;Dist from left of screen that player can move to
+screenright = 25   ;Right edge
 
 ;--------------------------------------------------------
 [StageInfo]

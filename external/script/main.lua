@@ -638,6 +638,21 @@ end
 
 main.pauseMenuActive = false
 require('external.script.debug')
+-- Preserve normal and unlimited timers. Extend only a tied match point.
+local pitCheckedRound=false
+hook.add("loop","pitDecider",function()
+ if roundState()~=2 then pitCheckedRound=false return end
+ if pitCheckedRound then return end
+ pitCheckedRound=true
+ local duration=getRoundTime()
+ if duration<=0 or not player(1) then return end
+ local wins=roundsWon()
+ local final=decisiveRound()
+ if wins>0 and final and player(2) and decisiveRound() and roundsWon()==wins then
+  setTime(math.floor(duration*1.5))
+ end
+ player(1)
+end)
 
 loadDebugFont(gameOption('Debug.Font'), gameOption('Debug.FontScale'))
 

@@ -1,0 +1,12 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=3 {posSet{x:cond(teamSide=1,-26,26)}}
+if teamSide=1 {
+    if $q=8 || $q=108 || $q=128 {assertInput{flag:U}}
+    if $q>=8 && $q<42 {assertInput{flag:F}}
+    if $q=76 {
+        if pos x>(p2,pos x) && abs(map(pit_air_peak)-94)<1 {printToConsole{text:"cleared single"}}
+        if pos x<(p2,pos x) && abs(map(pit_air_peak)-55)<1 {printToConsole{text:"short single"}}
+    }
+    if $q=183 && abs(map(pit_air_peak)-cond(const(pit_speed)=5,127,99.25))<1 {printToConsole{text:"double apex"}}
+}

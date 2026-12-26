@@ -1,0 +1,10 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=6 {posSet{x:cond(teamSide=1,24,-24)}}
+if teamSide=1 {
+ if $q>=3 && $q<17 {assertInput{flag:F}}
+ if $q>=17 && $q<45 {assertInput{flag:B}}
+ if $q=16 && facing=1 && map(pit_turn_pending) {printToConsole{text:"fleeing"}}
+ if $q=19 && stateNo=9107 {printToConsole{text:"turn started"}}
+ if $q=48 && facing=-1 && map(pit_turn_complete)=1 {printToConsole{text:"turned"}}
+}

@@ -1,0 +1,11 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=3 {posSet{x:cond(teamSide=1,-65,65)}}
+if teamSide=1 {
+ if $q=8 {assertInput{flag:a}}
+ if $q=24 || $q=52 {assertInput{flag:y}}
+ if map(pit_ball)=30 {printToConsole{text:"fireball launched"}}
+ if $q=95 {printToConsole{text:"chain%v wins%v";params:map(pit_chain_count),map(pit_counter_wins)}}
+}
+# Reaction
+if $q=95 && teamSide=2 {printToConsole{text:"hp%v armor%v burn%v charges%v";params:life,map(pit_armor_current),map(pit_fire),map(pit_charges)}}

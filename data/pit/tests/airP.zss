@@ -1,0 +1,14 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=3 {posSet{x:cond(teamSide=1,-26,26)}}
+if teamSide=1 {
+    if $q=8 || ($q=28 && const(pit_speed)=2) {assertInput{flag:U}}
+    if $q>=8 && $q<55 {assertInput{flag:F}}
+    if stateNo=50 && facing=-1 && p2dist x>4 && !map(turned) {
+        map(turned):=1;
+        printToConsole{text:"air turn %v";params:map(pit_turn_elapsed)}
+    }
+    if $q=44 && const(pit_speed)=5 {assertInput{flag:a}}
+    if stateNo=9770 && (p2,map(pit_rear_tick))>=gameTime-1 && (p2,map(pit_armor_current))<100 {printToConsole{text:"rear strike"}}
+    if $q=76 && facing=-1 && pos x>(p2,pos x) && !map(pit_turn_pending) {printToConsole{text:"landed across"}}
+}

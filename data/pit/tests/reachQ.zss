@@ -1,0 +1,7 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=3 {posSet{x:cond(teamSide=1,-32,32)}}
+if teamSide=1 {
+    if $q=8 {assertInput{flag:x}}
+    if $q=34 {printToConsole{text:"control state%v other%v";params:stateNo,p2StateNo}}
+}

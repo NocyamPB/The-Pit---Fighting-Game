@@ -1,0 +1,9 @@
+map(qa):=map(qa)+1;
+let q=map(qa);
+if $q=2 {posSet{x:cond(teamSide=1,-16,16)}}
+if $q=4 && teamSide=1 {call PitApplyProne((p2,ID),ID,0);}
+if teamSide=1 && $q<50 {assertInput{flag:F}}
+if teamSide=1 && stateNo=9830 && time=30 {
+ if map(pit_roll_cross) && p2dist x<0 {printToConsole{text:"through"}}
+ if !map(pit_roll_cross) && p2dist x>0 {printToConsole{text:"short"}}
+}
